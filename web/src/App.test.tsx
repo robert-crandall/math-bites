@@ -124,7 +124,9 @@ describe("Math Bites SPA foundation", () => {
           id: "00000000-0000-0000-0000-000000000001",
           email: body.email.toLowerCase(),
           name: "Leo",
+          timezone: "UTC",
           createdAt: "2026-04-20T00:00:00Z",
+          updatedAt: "2026-04-20T00:00:00Z",
         };
         return jsonResponse(currentUser);
       }
@@ -139,7 +141,9 @@ describe("Math Bites SPA foundation", () => {
           id: "00000000-0000-0000-0000-000000000002",
           email: body.email.toLowerCase(),
           name: body.name ?? "",
+          timezone: "UTC",
           createdAt: "2026-04-20T00:00:00Z",
+          updatedAt: "2026-04-20T00:00:00Z",
         };
         return jsonResponse(currentUser, 201);
       }
@@ -295,7 +299,9 @@ describe("Math Bites SPA foundation", () => {
       id: "00000000-0000-0000-0000-000000000001",
       email: "leo@example.com",
       name: "Leo",
+      timezone: "UTC",
       createdAt: "2026-04-20T00:00:00Z",
+      updatedAt: "2026-04-20T00:00:00Z",
     };
 
     const host = document.createElement("div");
@@ -576,7 +582,9 @@ describe("Math Bites SPA foundation", () => {
       id: "00000000-0000-0000-0000-000000000001",
       email: "leo@example.com",
       name: "Leo",
+      timezone: "UTC",
       createdAt: "2026-04-20T00:00:00Z",
+      updatedAt: "2026-04-20T00:00:00Z",
     };
     const initialToken: ApiToken = {
       id: "00000000-0000-0000-0000-000000000077",
@@ -699,7 +707,9 @@ describe("Math Bites SPA foundation", () => {
       id: "00000000-0000-0000-0000-000000000003",
       email: "cf@example.com",
       name: "cf",
+      timezone: "UTC",
       createdAt: "2026-04-20T00:00:00Z",
+      updatedAt: "2026-04-20T00:00:00Z",
     };
     logoutUrl = "/cdn-cgi/access/logout";
     const assignSpy = vi.fn();
@@ -755,7 +765,9 @@ describe("Math Bites SPA foundation", () => {
       id: "00000000-0000-0000-0000-000000000004",
       email: "lan@example.com",
       name: "lan",
+      timezone: "UTC",
       createdAt: "2026-04-20T00:00:00Z",
+      updatedAt: "2026-04-20T00:00:00Z",
     };
     logoutUrl = "/oauth2/sign_out";
     const assignSpy = vi.fn();
@@ -799,7 +811,9 @@ describe("Math Bites SPA foundation", () => {
       id: "00000000-0000-0000-0000-000000000005",
       email: "lan@example.com",
       name: "Lan",
+      timezone: "UTC",
       createdAt: "2026-04-20T00:00:00Z",
+      updatedAt: "2026-04-20T00:00:00Z",
     };
     tokens = [
       {
@@ -888,8 +902,10 @@ describe("Math Bites SPA foundation", () => {
       id: "00000000-0000-0000-0000-000000000010",
       email: "robert@example.com",
       name: "Robert Example",
+      timezone: "UTC",
       avatarUrl: "/api/users/00000000-0000-0000-0000-000000000010/avatar?v=42",
       createdAt: "2026-04-20T00:00:00Z",
+      updatedAt: "2026-04-20T00:00:00Z",
     };
 
     const host = document.createElement("div");
@@ -920,8 +936,10 @@ describe("Math Bites SPA foundation", () => {
       id: "00000000-0000-0000-0000-000000000011",
       email: "alex@example.com",
       name: "Alex Rivera",
+      timezone: "UTC",
       avatarUrl: null,
       createdAt: "2026-04-20T00:00:00Z",
+      updatedAt: "2026-04-20T00:00:00Z",
     };
 
     const host2 = document.createElement("div");

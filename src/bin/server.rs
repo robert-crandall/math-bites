@@ -1,15 +1,13 @@
 use std::process::ExitCode;
 use std::time::Duration;
 
-use app::auth::{CfAccessAuth, ForwardAuth};
-use app::config::{Config, healthcheck_url_from_env};
-use app::db::connect_and_migrate;
-use app::household::HouseholdProfiles;
-use app::routes::{AppState, ErrorBody, build_router};
+use app::{META, build_router, connect_and_migrate};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use rust_embed::Embed;
+use rust_home_server::config::{Config, healthcheck_url_from_env};
+use rust_home_server::routes::{AppState, ErrorBody};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
@@ -37,6 +35,7 @@ async fn main() -> ExitCode {
         }
     };
 
+    let listen_addr = cfg.listen_addr;
     let pool = match connect_and_migrate(&cfg.database_url).await {
         Ok(pool) => pool,
         Err(err) => {
@@ -45,30 +44,42 @@ async fn main() -> ExitCode {
         }
     };
 
-    let app = build_router(AppState {
-        pool,
-        secure_cookies: cfg.secure_cookies,
-        allow_open_registration: cfg.allow_open_registration,
-        cf_access: cfg.cf_access.map(CfAccessAuth::new),
-        forward_auth: cfg.forward_auth.map(ForwardAuth::new),
-        household: cfg.household_users_file.map(HouseholdProfiles::new),
-    })
-    .fallback(serve_spa);
-
-    let listener = match TcpListener::bind(cfg.listen_addr).await {
-        Ok(listener) => listener,
+    let state = match AppState::from_config(pool, cfg, META) {
+        Ok(state) => state,
         Err(err) => {
-            eprintln!("failed to bind {}: {err}", cfg.listen_addr);
+            eprintln!("server initialization failed: {err}");
             return ExitCode::FAILURE;
         }
     };
 
-    tracing::info!(addr = %cfg.listen_addr, "math-bites server listening");
+    let app = build_router(state).fallback(serve_spa);
 
-    if let Err(err) = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-    {
+    let listener = match TcpListener::bind(listen_addr).await {
+        Ok(listener) => listener,
+        Err(err) => {
+            eprintln!("failed to bind {listen_addr}: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    tracing::info!(addr = %listen_addr, "math-bites server listening");
+
+    let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+    let signal_tx = shutdown_tx.clone();
+    let signal_task = tokio::spawn(async move {
+        shutdown_signal().await;
+        tracing::info!("shutdown signal received");
+        let _ = signal_tx.send(true);
+    });
+
+    let serve_result = axum::serve(listener, app)
+        .with_graceful_shutdown(wait_for_shutdown(shutdown_rx))
+        .await;
+
+    let _ = shutdown_tx.send(true);
+    signal_task.abort();
+
+    if let Err(err) = serve_result {
         eprintln!("server error: {err}");
         return ExitCode::FAILURE;
     }
@@ -115,6 +126,7 @@ async fn serve_spa(uri: Uri) -> Response {
     if path == "api" || path.starts_with("api/") {
         return (
             StatusCode::NOT_FOUND,
+            [(CACHE_CONTROL, HeaderValue::from_static("private, no-store"))],
             axum::Json(ErrorBody {
                 error: "not found".to_string(),
             }),
@@ -170,6 +182,10 @@ async fn serve_spa(uri: Uri) -> Response {
         )
             .into_response(),
     }
+}
+
+async fn wait_for_shutdown(mut rx: tokio::sync::watch::Receiver<bool>) {
+    let _ = rx.wait_for(|&shutdown| shutdown).await;
 }
 
 async fn shutdown_signal() {

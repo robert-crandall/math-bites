@@ -12,7 +12,7 @@ use crate::puzzles::{
     Difficulty, GameType, PlayAction, PlayError, ProgressStatus, PuzzleStatus, VerifyError,
     apply_play_action, initial_state, verify_puzzle,
 };
-use crate::routes::ApiError;
+use rust_home_server::routes::ApiError;
 
 pub const MAX_BATCH_SIZE: usize = 50;
 

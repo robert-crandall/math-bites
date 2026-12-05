@@ -14,8 +14,10 @@ fi
 echo "==> building math-bites server"
 cargo build --bin math-bites
 
+target_dir="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')"
+
 echo "==> starting math-bites server on :8080"
-./target/debug/math-bites &
+"${target_dir}/debug/math-bites" &
 server_pid=$!
 trap 'kill "$server_pid" 2>/dev/null || true' EXIT
 
