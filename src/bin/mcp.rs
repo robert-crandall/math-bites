@@ -3,16 +3,23 @@ use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use app::apiclient::{
-    APP_SLUG, ApiClient, ClientConfig, mint_token_via_login, normalize_cf_service_token,
-};
+use app::META;
 use app::puzzles::{Difficulty, GameType, PuzzleStatus};
-use app::store::{BatchCreateRequest, CreatePuzzleInput, UpdatePuzzleRequest};
+use app::seeds::GameSchemaDoc;
+use app::store::{
+    BatchCreateRequest, BatchCreateResponse, CreatePuzzleInput, LifecycleRequest, OverviewResponse,
+    PuzzleListResponse, PuzzleSummary, UpdatePuzzleRequest,
+};
+use reqwest::Method;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{ErrorData as McpError, ServerHandler, ServiceExt, tool, tool_handler, tool_router};
+use rust_home_server::apiclient::{
+    ApiClient, ClientConfig, mint_token_via_login, normalize_cf_service_token, read_api_error,
+};
 use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -27,6 +34,22 @@ fn tool_res<T: Serialize>(res: Result<T, String>) -> Result<CallToolResult, McpE
         Ok(val) => ok_json(&val),
         Err(err) => Ok(CallToolResult::error(vec![ContentBlock::text(err)])),
     }
+}
+
+async fn send_json<T: DeserializeOwned>(
+    req: reqwest::RequestBuilder,
+    label: &str,
+) -> Result<T, String> {
+    let resp = req
+        .send()
+        .await
+        .map_err(|err| format!("request to {label} failed: {err}"))?;
+    if !resp.status().is_success() {
+        return Err(read_api_error(resp).await);
+    }
+    resp.json::<T>()
+        .await
+        .map_err(|err| format!("invalid {label} response: {err}"))
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -107,7 +130,11 @@ impl AppMcp {
         description = "Inspect puzzle bank inventory counts (total, unsolved, in-progress, solved) per game type and difficulty, plus user streak stats."
     )]
     async fn puzzle_inventory(&self) -> Result<CallToolResult, McpError> {
-        tool_res(self.client.overview().await)
+        let res = match self.client.request(Method::GET, "/api/overview") {
+            Ok(req) => send_json::<OverviewResponse>(req, "/api/overview").await,
+            Err(err) => Err(err),
+        };
+        tool_res(res)
     }
 
     #[tool(
@@ -117,7 +144,16 @@ impl AppMcp {
         &self,
         Parameters(params): Parameters<SchemasParams>,
     ) -> Result<CallToolResult, McpError> {
-        tool_res(self.client.puzzle_schemas(params.game_type).await)
+        let res = match self.client.request(Method::GET, "/api/puzzles/schemas") {
+            Ok(mut req) => {
+                if let Some(gt) = params.game_type {
+                    req = req.query(&[("gameType", gt.as_str())]);
+                }
+                send_json::<Vec<GameSchemaDoc>>(req, "/api/puzzles/schemas").await
+            }
+            Err(err) => Err(err),
+        };
+        tool_res(res)
     }
 
     #[tool(
@@ -127,18 +163,30 @@ impl AppMcp {
         &self,
         Parameters(params): Parameters<ListPuzzlesParams>,
     ) -> Result<CallToolResult, McpError> {
-        tool_res(
-            self.client
-                .list_puzzles(
-                    params.game_type,
-                    params.difficulty,
-                    params.status,
-                    params.unsolved_only,
-                    params.limit,
-                    params.offset,
-                )
-                .await,
-        )
+        let mut query: Vec<(&str, String)> = Vec::new();
+        if let Some(gt) = params.game_type {
+            query.push(("gameType", gt.as_str().to_string()));
+        }
+        if let Some(diff) = params.difficulty {
+            query.push(("difficulty", diff.as_str().to_string()));
+        }
+        if let Some(st) = params.status {
+            query.push(("status", st.as_str().to_string()));
+        }
+        if params.unsolved_only {
+            query.push(("unsolvedOnly", "true".to_string()));
+        }
+        if let Some(l) = params.limit {
+            query.push(("limit", l.to_string()));
+        }
+        if let Some(o) = params.offset {
+            query.push(("offset", o.to_string()));
+        }
+        let res = match self.client.request(Method::GET, "/api/puzzles") {
+            Ok(req) => send_json::<PuzzleListResponse>(req.query(&query), "/api/puzzles").await,
+            Err(err) => Err(err),
+        };
+        tool_res(res)
     }
 
     #[tool(
@@ -148,14 +196,17 @@ impl AppMcp {
         &self,
         Parameters(params): Parameters<CreatePuzzlesParams>,
     ) -> Result<CallToolResult, McpError> {
-        tool_res(
-            self.client
-                .create_puzzles_batch(&BatchCreateRequest {
-                    puzzles: params.puzzles,
-                    dry_run: params.dry_run,
-                })
-                .await,
-        )
+        let body = BatchCreateRequest {
+            puzzles: params.puzzles,
+            dry_run: params.dry_run,
+        };
+        let res = match self.client.request(Method::POST, "/api/puzzles/batch") {
+            Ok(req) => {
+                send_json::<BatchCreateResponse>(req.json(&body), "/api/puzzles/batch").await
+            }
+            Err(err) => Err(err),
+        };
+        tool_res(res)
     }
 
     #[tool(
@@ -174,38 +225,65 @@ impl AppMcp {
                 ))]));
             }
         };
-        match params.operation {
-            LifecycleOperation::Archive => tool_res(
-                self.client
-                    .update_puzzle(
-                        id,
-                        &UpdatePuzzleRequest {
-                            status: Some(PuzzleStatus::Archived),
-                            title: None,
-                            author_note: None,
-                            tags: None,
-                            expected_updated_at: None,
-                        },
-                    )
-                    .await,
-            ),
-            LifecycleOperation::Activate => tool_res(
-                self.client
-                    .update_puzzle(
-                        id,
-                        &UpdatePuzzleRequest {
-                            status: Some(PuzzleStatus::Active),
-                            title: None,
-                            author_note: None,
-                            tags: None,
-                            expected_updated_at: None,
-                        },
-                    )
-                    .await,
-            ),
-            LifecycleOperation::Delete => tool_res(self.client.delete_puzzle(id).await),
-            LifecycleOperation::Restore => tool_res(self.client.restore_puzzle(id).await),
-        }
+        let res = match params.operation {
+            LifecycleOperation::Archive => {
+                let path = format!("/api/puzzles/{id}");
+                let body = UpdatePuzzleRequest {
+                    status: Some(PuzzleStatus::Archived),
+                    title: None,
+                    author_note: None,
+                    tags: None,
+                    expected_updated_at: None,
+                };
+                match self.client.request(Method::PATCH, &path) {
+                    Ok(req) => {
+                        send_json::<PuzzleSummary>(req.json(&body), &format!("PATCH {path}")).await
+                    }
+                    Err(err) => Err(err),
+                }
+            }
+            LifecycleOperation::Activate => {
+                let path = format!("/api/puzzles/{id}");
+                let body = UpdatePuzzleRequest {
+                    status: Some(PuzzleStatus::Active),
+                    title: None,
+                    author_note: None,
+                    tags: None,
+                    expected_updated_at: None,
+                };
+                match self.client.request(Method::PATCH, &path) {
+                    Ok(req) => {
+                        send_json::<PuzzleSummary>(req.json(&body), &format!("PATCH {path}")).await
+                    }
+                    Err(err) => Err(err),
+                }
+            }
+            LifecycleOperation::Delete => {
+                let path = format!("/api/puzzles/{id}");
+                let body = LifecycleRequest {
+                    expected_updated_at: None,
+                };
+                match self.client.request(Method::DELETE, &path) {
+                    Ok(req) => {
+                        send_json::<PuzzleSummary>(req.json(&body), &format!("DELETE {path}")).await
+                    }
+                    Err(err) => Err(err),
+                }
+            }
+            LifecycleOperation::Restore => {
+                let path = format!("/api/puzzles/{id}/restore");
+                let body = LifecycleRequest {
+                    expected_updated_at: None,
+                };
+                match self.client.request(Method::POST, &path) {
+                    Ok(req) => {
+                        send_json::<PuzzleSummary>(req.json(&body), &format!("POST {path}")).await
+                    }
+                    Err(err) => Err(err),
+                }
+            }
+        };
+        tool_res(res)
     }
 }
 
@@ -214,7 +292,7 @@ impl ServerHandler for AppMcp {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new(
-                format!("{APP_SLUG}-mcp"),
+                format!("{}-mcp", META.slug),
                 env!("CARGO_PKG_VERSION"),
             ))
             .with_instructions(
@@ -281,7 +359,7 @@ async fn run_serve(args: &[String]) -> Result<(), String> {
         }
     }
 
-    let cfg = ClientConfig::load(config_path.as_deref())?;
+    let cfg = ClientConfig::load(META.slug.as_ref(), config_path.as_deref())?;
     let client = ApiClient::new(&cfg)?;
     let service = AppMcp::new(client)
         .serve(rmcp::transport::stdio())
@@ -321,7 +399,7 @@ async fn run_token(args: &[String]) -> Result<(), String> {
     let mut cf_client_secret: Option<String> = env::var("MCP_CF_ACCESS_CLIENT_SECRET")
         .ok()
         .filter(|v| !v.trim().is_empty());
-    let mut token_name = format!("{APP_SLUG}-mcp");
+    let mut token_name = format!("{}-mcp", META.slug);
     let mut config_path: Option<PathBuf> = None;
 
     let mut iter = args.iter();
@@ -381,7 +459,7 @@ async fn run_token(args: &[String]) -> Result<(), String> {
 
     let dest = match config_path {
         Some(p) => p,
-        None => ClientConfig::default_path()?,
+        None => ClientConfig::default_path(META.slug.as_ref())?,
     };
 
     let normalized_url = app_url.trim().trim_end_matches('/').to_string();

@@ -4,11 +4,11 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
-use app::apiclient::{ClientConfig, mint_token_via_login};
-use app::db;
-use app::routes::{self, AppState, build_router};
+use app::{META, build_router, connect_and_migrate, openapi_spec};
 use reqwest::StatusCode;
-use reqwest::header::{AUTHORIZATION, COOKIE, ORIGIN};
+use reqwest::header::{COOKIE, ORIGIN};
+use rust_home_server::apiclient::{ClientConfig, mint_token_via_login};
+use rust_home_server::routes::AppState;
 use serde_json::{Value, json};
 use sqlx::{Connection, Executor, PgConnection, PgPool};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -22,7 +22,7 @@ fn repo_root() -> PathBuf {
 
 #[test]
 fn openapi_spec_matches_committed_file() {
-    let mut generated = routes::openapi_spec()
+    let mut generated = openapi_spec()
         .to_pretty_json()
         .expect("generate openapi json");
     generated.push('\n');
@@ -32,6 +32,113 @@ fn openapi_spec_matches_committed_file() {
         generated, committed,
         "docs/openapi.json is out of date; run `make spec`"
     );
+}
+
+#[test]
+fn app_migrations_use_utc_timestamp_prefixes() {
+    const LEGACY_SEQUENTIAL_MIGRATIONS: &[&str] = &[
+        "0001_auth.sql",
+        "0002_nullable_password_hash.sql",
+        "0003_puzzles.sql",
+        "0004_digits_and_make1.sql",
+    ];
+
+    let dir = repo_root().join("migrations");
+    let mut files: Vec<String> = std::fs::read_dir(&dir)
+        .expect("read migrations/")
+        .map(|entry| {
+            entry
+                .expect("read migrations entry")
+                .file_name()
+                .into_string()
+                .expect("migration filename is valid UTF-8")
+        })
+        .filter(|name| name.ends_with(".sql"))
+        .collect();
+    files.sort();
+
+    let mut seen_versions = BTreeMap::<i64, String>::new();
+    for name in files {
+        let (prefix, rest) = name
+            .split_once('_')
+            .unwrap_or_else(|| panic!("migration {name} must use YYYYMMDDHHMMSS_<snake_case>.sql"));
+        let version: i64 = prefix
+            .parse()
+            .unwrap_or_else(|_| panic!("migration {name} must have a numeric version prefix"));
+        if let Some(prev) = seen_versions.insert(version, name.clone()) {
+            panic!("duplicate migration version {version}: {prev} and {name}");
+        }
+        if LEGACY_SEQUENTIAL_MIGRATIONS.contains(&name.as_str()) {
+            continue;
+        }
+        assert!(
+            prefix.len() == 14
+                && prefix.bytes().all(|b| b.is_ascii_digit())
+                && chrono::NaiveDateTime::parse_from_str(prefix, "%Y%m%d%H%M%S").is_ok(),
+            "migration {name} must start with a valid 14-digit UTC timestamp"
+        );
+        let stem = rest.strip_suffix(".sql").expect("filtered to .sql");
+        assert!(
+            !stem.is_empty()
+                && stem.as_bytes()[0].is_ascii_lowercase()
+                && stem
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'),
+            "migration {name} description must be lowercase snake_case starting with [a-z]"
+        );
+    }
+}
+
+#[test]
+fn make_migration_creates_valid_timestamped_file_and_rejects_invalid_names() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let makefile = repo_root().join("Makefile");
+
+    for bad in ["", "BadName", "123_start", "bad-dash", "../escape"] {
+        let output = std::process::Command::new("make")
+            .arg("-f")
+            .arg(&makefile)
+            .arg("migration")
+            .arg(format!("NAME={bad}"))
+            .current_dir(temp.path())
+            .output()
+            .expect("run make migration");
+        assert!(
+            !output.status.success(),
+            "expected make migration NAME={bad:?} to fail"
+        );
+    }
+
+    let output = std::process::Command::new("make")
+        .arg("--no-print-directory")
+        .arg("-f")
+        .arg(&makefile)
+        .arg("migration")
+        .arg("NAME=add_sample_items")
+        .current_dir(temp.path())
+        .output()
+        .expect("run make migration");
+    assert!(
+        output.status.success(),
+        "make migration failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let rel_path = stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("created "))
+        .expect("stdout includes 'created <path>'");
+    let file_name = rel_path
+        .strip_prefix("migrations/")
+        .expect("file created under migrations/");
+    let (ts, rest) = file_name
+        .split_once('_')
+        .expect("timestamp prefix separator");
+    assert_eq!(ts.len(), 14);
+    assert!(chrono::NaiveDateTime::parse_from_str(ts, "%Y%m%d%H%M%S").is_ok());
+    assert_eq!(rest, "add_sample_items.sql");
+    assert!(temp.path().join(rel_path).is_file());
+    assert!(!temp.path().join(format!("migrations/.{ts}.lock")).exists());
 }
 
 #[test]
@@ -484,37 +591,6 @@ fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     Some((width, height))
 }
 
-fn copy_template_repo() -> tempfile::TempDir {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let root = repo_root();
-
-    let status = std::process::Command::new("sh")
-        .arg("-c")
-        .arg("tar -cf - --exclude=./target --exclude=./bin --exclude=./.bin --exclude=./web/node_modules --exclude=./web/build --exclude=./.git . | (cd \"$1\" && tar -xf -)")
-        .arg("copy-template")
-        .arg(dir.path())
-        .current_dir(&root)
-        .status()
-        .expect("copy template tree");
-    assert!(status.success(), "copy template tree failed");
-
-    let git_init = std::process::Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(dir.path())
-        .status()
-        .expect("git init");
-    assert!(git_init.success());
-
-    let git_add = std::process::Command::new("git")
-        .args(["add", "-A"])
-        .current_dir(dir.path())
-        .status()
-        .expect("git add");
-    assert!(git_add.success());
-
-    dir
-}
-
 fn write_solid_rgba_png(path: &std::path::Path, width: u32, height: u32, rgba: [u8; 4]) {
     let script = r#"
 import struct, sys, zlib
@@ -542,247 +618,6 @@ with open(path, "wb") as f:
         .status()
         .expect("write test png");
     assert!(status.success(), "failed to write test PNG");
-}
-
-#[test]
-fn init_script_renames_template_cleanly() {
-    if env!("CARGO_PKG_NAME") != concat!("rust-home-", "server") {
-        return;
-    }
-    let dir = copy_template_repo();
-    let orig_512 = std::fs::read(dir.path().join("web/public/icon-512.png")).expect("orig 512");
-    let orig_192 = std::fs::read(dir.path().join("web/public/icon-192.png")).expect("orig 192");
-
-    // Plant a tracked binary PNG (uppercase .PNG) containing the template name bytes to verify
-    // case-insensitive binary PNG exclusion.
-    let planted_path = dir.path().join("web/public/keep-binary.PNG");
-    let marker = "Math Bites math-bites";
-    let mut planted_bytes = b"\x89PNG\r\n\x1a\n".to_vec();
-    planted_bytes.extend_from_slice(marker.as_bytes());
-    std::fs::write(&planted_path, &planted_bytes).expect("write planted png");
-    assert!(
-        std::process::Command::new("git")
-            .args(["add", "web/public/keep-binary.PNG"])
-            .current_dir(dir.path())
-            .status()
-            .expect("git add planted png")
-            .success()
-    );
-
-    let icon_dir = tempfile::tempdir().expect("icon tempdir");
-    let custom_icon = icon_dir.path().join("my app icon.png");
-    write_solid_rgba_png(&custom_icon, 600, 600, [40, 120, 210, 255]);
-
-    let output = std::process::Command::new("bash")
-        .args([
-            "scripts/init.sh",
-            "github.com/acme/chore-board",
-            "Chore Board",
-            "",
-            custom_icon.to_str().expect("custom icon path"),
-        ])
-        .current_dir(dir.path())
-        .output()
-        .expect("run scripts/init.sh");
-    assert!(
-        output.status.success(),
-        "scripts/init.sh failed: {}\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-
-    let cargo_toml =
-        std::fs::read_to_string(dir.path().join("Cargo.toml")).expect("read renamed Cargo.toml");
-    assert!(cargo_toml.contains("name = \"chore-board\""));
-    assert!(cargo_toml.contains("name = \"chore-board-mcp\""));
-    assert!(cargo_toml.contains("name = \"app\""));
-
-    let apiclient_rs = std::fs::read_to_string(dir.path().join("src/apiclient.rs"))
-        .expect("read renamed src/apiclient.rs");
-    assert!(apiclient_rs.contains("pub const APP_SLUG: &str = \"chore-board\";"));
-
-    let auth_rs =
-        std::fs::read_to_string(dir.path().join("src/auth.rs")).expect("read renamed src/auth.rs");
-    assert!(auth_rs.contains("pub const SESSION_COOKIE_NAME: &str = \"chore_board_session\";"));
-
-    let manifest: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.path().join("web/public/manifest.webmanifest"))
-            .expect("read renamed manifest.webmanifest"),
-    )
-    .expect("renamed manifest.webmanifest must be valid JSON");
-    assert_eq!(manifest["name"].as_str(), Some("Chore Board"));
-    assert_eq!(manifest["short_name"].as_str(), Some("Chore Board"));
-
-    let new_512 = std::fs::read(dir.path().join("web/public/icon-512.png")).expect("new 512");
-    let new_192 = std::fs::read(dir.path().join("web/public/icon-192.png")).expect("new 192");
-    assert_eq!(png_dimensions(&new_512), Some((512, 512)));
-    assert_eq!(png_dimensions(&new_192), Some((192, 192)));
-    assert_ne!(new_512, orig_512, "icon-512.png must be replaced");
-    assert_ne!(new_192, orig_192, "icon-192.png must be replaced");
-    let check_color = r#"
-import importlib.util, sys
-from pathlib import Path
-spec = importlib.util.spec_from_file_location("ri", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-w, h, rgba, _ = mod.decode_png_rgba8(Path(sys.argv[2]).read_bytes())
-idx = ((h // 2) * w + (w // 2)) * 4
-assert list(rgba[idx:idx+4]) == [40, 120, 210, 255], f"unexpected pixel {list(rgba[idx:idx+4])}"
-"#;
-    assert!(
-        std::process::Command::new("python3")
-            .args([
-                "-B",
-                "-c",
-                check_color,
-                dir.path().join("scripts/render-icons.py").to_str().unwrap(),
-                dir.path().join("web/public/icon-192.png").to_str().unwrap(),
-            ])
-            .status()
-            .expect("verify rendered pixel color")
-            .success(),
-        "rendered icon-192.png did not contain the supplied input icon color"
-    );
-
-    assert_eq!(
-        std::fs::read(&planted_path).expect("read planted png"),
-        planted_bytes,
-        "unrelated tracked PNG must stay byte-identical"
-    );
-}
-
-#[test]
-fn init_script_requires_new_icon_without_modifying_tree() {
-    if env!("CARGO_PKG_NAME") != concat!("rust-home-", "server") {
-        return;
-    }
-    let dir = copy_template_repo();
-    assert!(
-        std::process::Command::new("git")
-            .args([
-                "-c",
-                "user.name=Test",
-                "-c",
-                "user.email=test@example.com",
-                "-c",
-                "commit.gpgsign=false",
-                "commit",
-                "-q",
-                "-m",
-                "baseline",
-            ])
-            .current_dir(dir.path())
-            .status()
-            .expect("git commit baseline")
-            .success()
-    );
-
-    let cases: [(&str, Vec<&str>, &str); 7] = [
-        (
-            "missing ICON",
-            vec![
-                "scripts/init.sh",
-                "github.com/acme/chore-board",
-                "Chore Board",
-            ],
-            "Usage:",
-        ),
-        (
-            "flag-like ICON (--help)",
-            vec![
-                "scripts/init.sh",
-                "github.com/acme/chore-board",
-                "Chore Board",
-                "",
-                "--help",
-            ],
-            "icon file not found",
-        ),
-        (
-            "unchanged template icon",
-            vec![
-                "scripts/init.sh",
-                "github.com/acme/chore-board",
-                "Chore Board",
-                "",
-                "web/public/icon-512.png",
-            ],
-            "default template icon",
-        ),
-        (
-            "quoted NAME",
-            vec![
-                "scripts/init.sh",
-                "github.com/acme/chore-board",
-                "Chore \"Board\"",
-                "",
-                "web/public/icon-512.png",
-            ],
-            "NAME must not contain",
-        ),
-        (
-            "backslash NAME",
-            vec![
-                "scripts/init.sh",
-                "github.com/acme/chore-board",
-                "Chore\\Board",
-                "",
-                "web/public/icon-512.png",
-            ],
-            "NAME must not contain",
-        ),
-        (
-            "tab NAME",
-            vec![
-                "scripts/init.sh",
-                "github.com/acme/chore-board",
-                "Chore\tBoard",
-                "",
-                "web/public/icon-512.png",
-            ],
-            "NAME must not contain",
-        ),
-        (
-            "newline NAME",
-            vec![
-                "scripts/init.sh",
-                "github.com/acme/chore-board",
-                "Chore\nBoard",
-                "",
-                "web/public/icon-512.png",
-            ],
-            "NAME must not contain",
-        ),
-    ];
-
-    for (label, args, want_stderr) in cases {
-        let output = std::process::Command::new("bash")
-            .args(&args)
-            .env_remove("ICON")
-            .current_dir(dir.path())
-            .output()
-            .expect("run scripts/init.sh");
-        assert!(
-            !output.status.success(),
-            "expected scripts/init.sh to fail for {label}"
-        );
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
-            stderr.contains(want_stderr),
-            "expected stderr for {label} to contain {want_stderr:?}, got: {stderr}"
-        );
-
-        let status_out = std::process::Command::new("git")
-            .args(["status", "--porcelain"])
-            .current_dir(dir.path())
-            .output()
-            .expect("git status");
-        assert!(
-            status_out.stdout.is_empty(),
-            "failed init ({label}) left modified files: {}",
-            String::from_utf8_lossy(&status_out.stdout)
-        );
-    }
 }
 
 #[test]
@@ -999,15 +834,14 @@ print(hashlib.sha256(rgba).hexdigest(), end="")
     );
 }
 
-struct TestDb {
+struct EmptyTestDb {
     admin_url: String,
     db_name: String,
     db_url: String,
-    pool: PgPool,
 }
 
-impl TestDb {
-    async fn setup() -> Option<Self> {
+impl EmptyTestDb {
+    async fn create() -> Option<Self> {
         let base_url = match std::env::var("TEST_DATABASE_URL") {
             Ok(val) if !val.trim().is_empty() => val,
             _ => {
@@ -1034,20 +868,14 @@ impl TestDb {
         parsed.set_path(&format!("/{db_name}"));
         let db_url = parsed.to_string();
 
-        let pool = db::connect_and_migrate(&db_url)
-            .await
-            .expect("connect and run sqlx migrations");
-
         Some(Self {
             admin_url: base_url,
             db_name,
             db_url,
-            pool,
         })
     }
 
-    async fn teardown(self) {
-        self.pool.close().await;
+    async fn drop_db(self) {
         if let Ok(mut admin_conn) = PgConnection::connect(&self.admin_url).await {
             let _ = admin_conn
                 .execute(
@@ -1058,20 +886,40 @@ impl TestDb {
     }
 }
 
-async fn spawn_in_process_server(pool: PgPool, allow_open_registration: bool) -> String {
+struct TestDb {
+    empty: EmptyTestDb,
+    db_url: String,
+    pool: PgPool,
+}
+
+impl TestDb {
+    async fn setup() -> Option<Self> {
+        let empty = EmptyTestDb::create().await?;
+        let db_url = empty.db_url.clone();
+        let pool = connect_and_migrate(&db_url)
+            .await
+            .expect("connect and run sqlx migrations");
+
+        Some(Self {
+            empty,
+            db_url,
+            pool,
+        })
+    }
+
+    async fn teardown(self) {
+        self.pool.close().await;
+        self.empty.drop_db().await;
+    }
+}
+
+async fn spawn_in_process_server(pool: PgPool) -> String {
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind ephemeral port");
     let addr = listener.local_addr().expect("local addr");
 
-    let state = AppState {
-        pool,
-        secure_cookies: false,
-        allow_open_registration,
-        cf_access: None,
-        forward_auth: None,
-        household: None,
-    };
+    let state = AppState::new(pool).with_meta(META);
     let app = build_router(state);
     tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
@@ -1081,335 +929,240 @@ async fn spawn_in_process_server(pool: PgPool, allow_open_registration: bool) ->
 }
 
 #[tokio::test]
-async fn multi_user_auth_csrf_and_tokens_flow() {
-    let Some(tdb) = TestDb::setup().await else {
+async fn migrations_work_on_fresh_and_legacy_upgraded_databases() {
+    const EXPECTED_VERSIONS: &[i64] = &[
+        1,
+        2,
+        3,
+        4,
+        20261201074209,
+        20261205005058,
+        20261205014918,
+        20261205024407,
+    ];
+
+    // (a) Fresh database: applies legacy app 0001..0004 + non-skipped core migrations + seeds.
+    let Some(fresh_db) = EmptyTestDb::create().await else {
         return;
     };
-    let base_url = spawn_in_process_server(tdb.pool.clone(), true).await;
+    let fresh_pool = connect_and_migrate(&fresh_db.db_url)
+        .await
+        .expect("fresh DB migration and seed must succeed");
+    let fresh_versions: Vec<i64> =
+        sqlx::query_scalar("SELECT version FROM _sqlx_migrations ORDER BY version")
+            .fetch_all(&fresh_pool)
+            .await
+            .expect("read _sqlx_migrations on fresh DB");
+    assert_eq!(fresh_versions, EXPECTED_VERSIONS);
+    let fresh_seed_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM puzzles")
+        .fetch_one(&fresh_pool)
+        .await
+        .unwrap();
+    assert_eq!(fresh_seed_count, 48);
 
-    let client_a = reqwest::Client::builder()
-        .cookie_store(true)
-        .build()
-        .expect("client a");
-    let client_b = reqwest::Client::builder()
-        .cookie_store(true)
-        .build()
-        .expect("client b");
-    let bare_client = reqwest::Client::new();
+    // Re-running connect_and_migrate on the already-migrated DB is idempotent.
+    let fresh_pool_again = connect_and_migrate(&fresh_db.db_url)
+        .await
+        .expect("idempotent re-migration must succeed");
+    fresh_pool_again.close().await;
+    fresh_pool.close().await;
+    fresh_db.drop_db().await;
 
-    // 1. Healthz and open-registration app info
-    let health: Value = bare_client
-        .get(format!("{base_url}/healthz"))
+    // (b) Existing production DB with legacy 0001..0004 already applied + live user/session/progress.
+    let legacy_db = EmptyTestDb::create()
+        .await
+        .expect("create legacy test database");
+    let pre_pool = rust_home_server::db::connect(&legacy_db.db_url)
+        .await
+        .expect("connect to legacy DB");
+    app::APP_MIGRATOR
+        .run(&pre_pool)
+        .await
+        .expect("apply legacy 0001..0004 migrations");
+    app::seeds::ensure_seeded(&pre_pool)
+        .await
+        .expect("seed legacy puzzles");
+
+    let pre_versions: Vec<i64> =
+        sqlx::query_scalar("SELECT version FROM _sqlx_migrations ORDER BY version")
+            .fetch_all(&pre_pool)
+            .await
+            .unwrap();
+    assert_eq!(pre_versions, vec![1, 2, 3, 4]);
+
+    let pw_hash = rust_home_server::auth::hash_password("legacy-strong-passphrase".to_string())
+        .await
+        .expect("hash legacy password");
+    let legacy_user_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3) RETURNING id",
+    )
+    .bind("legacy@example.com")
+    .bind(&pw_hash)
+    .bind("Legacy Player")
+    .fetch_one(&pre_pool)
+    .await
+    .expect("insert legacy user");
+    let raw_session = rust_home_server::auth::create_session(&pre_pool, legacy_user_id)
+        .await
+        .expect("create legacy session");
+
+    let puzzle_id: Uuid =
+        sqlx::query_scalar("SELECT id FROM puzzles WHERE seed_key = 'seed-nerdle-easy-1'")
+            .fetch_one(&pre_pool)
+            .await
+            .expect("find seeded puzzle");
+    sqlx::query(
+        "INSERT INTO puzzle_progress (user_id, puzzle_id, status, state_data, solved_on, completed_at)
+         VALUES ($1, $2, 'solved', '{\"guesses\":[]}'::jsonb, CURRENT_DATE, now())",
+    )
+    .bind(legacy_user_id)
+    .bind(puzzle_id)
+    .execute(&pre_pool)
+    .await
+    .expect("insert legacy solved progress");
+    pre_pool.close().await;
+
+    // Upgrade the legacy database via connect_and_migrate.
+    let upgraded_pool = connect_and_migrate(&legacy_db.db_url)
+        .await
+        .expect("upgrading existing legacy DB must succeed without VersionMissing/VersionMismatch");
+
+    let post_versions: Vec<i64> =
+        sqlx::query_scalar("SELECT version FROM _sqlx_migrations ORDER BY version")
+            .fetch_all(&upgraded_pool)
+            .await
+            .unwrap();
+    assert_eq!(post_versions, EXPECTED_VERSIONS);
+
+    // Existing user row gets default timezone='UTC' and updated_at, and new core tables exist.
+    let (tz, has_updated_at): (String, bool) =
+        sqlx::query_as("SELECT timezone, updated_at IS NOT NULL FROM users WHERE id = $1")
+            .bind(legacy_user_id)
+            .fetch_one(&upgraded_pool)
+            .await
+            .unwrap();
+    assert_eq!(tz, "UTC");
+    assert!(has_updated_at);
+
+    for table in ["idempotency_keys", "files", "push_subscriptions"] {
+        let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
+            .fetch_one(&upgraded_pool)
+            .await
+            .unwrap_or_else(|err| panic!("expected core table {table} to exist: {err}"));
+        assert_eq!(count, 0);
+    }
+
+    // Existing session cookie (`math_bites_session`) and solved progress keep working post-upgrade.
+    let base_url = spawn_in_process_server(upgraded_pool.clone()).await;
+    let client = reqwest::Client::new();
+    let cookie_header = format!("{}={raw_session}", META.session_cookie);
+    let me: Value = client
+        .get(format!("{base_url}/api/auth/me"))
+        .header(COOKIE, &cookie_header)
         .send()
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
-    assert_eq!(health, json!({ "status": "ok" }));
+    assert_eq!(me["email"], "legacy@example.com");
+    assert_eq!(me["name"], "Legacy Player");
+    assert_eq!(me["timezone"], "UTC");
 
-    let app_info: Value = bare_client
-        .get(format!("{base_url}/api/app"))
+    let overview: Value = client
+        .get(format!("{base_url}/api/overview"))
+        .header(COOKIE, &cookie_header)
         .send()
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
-    assert_eq!(
-        app_info,
-        json!({ "registrationOpen": true, "cloudflareAccessEnabled": false, "forwardAuthEnabled": false })
-    );
+    assert_eq!(overview["stats"]["totalSolved"], 1);
 
-    // 2. Register two users; duplicate email (case-insensitive) fails with 409
-    let reg_a = client_a
-        .post(format!("{base_url}/api/auth/register"))
-        .json(&json!({
-            "email": "Leo@Example.com",
-            "password": "very-strong-passphrase",
-            "name": "Leo"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(reg_a.status(), StatusCode::CREATED);
-    let user_a: Value = reg_a.json().await.unwrap();
-    assert_eq!(user_a["email"], "leo@example.com");
-    assert_eq!(user_a["name"], "Leo");
-
-    let dup = bare_client
-        .post(format!("{base_url}/api/auth/register"))
-        .json(&json!({
-            "email": "leo@example.com",
-            "password": "another-strong-passphrase"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(dup.status(), StatusCode::CONFLICT);
-
-    let reg_b = client_b
-        .post(format!("{base_url}/api/auth/register"))
-        .json(&json!({
-            "email": "dad@example.com",
-            "password": "dad-strong-passphrase",
-            "name": "Dad"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(reg_b.status(), StatusCode::CREATED);
-
-    // 3. Invalid login attempts return 401
-    let bad_pw = bare_client
-        .post(format!("{base_url}/api/auth/login"))
-        .json(&json!({
-            "email": "leo@example.com",
-            "password": "wrong-password"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(bad_pw.status(), StatusCode::UNAUTHORIZED);
-
-    let bad_user = bare_client
-        .post(format!("{base_url}/api/auth/login"))
-        .json(&json!({
-            "email": "nobody@example.com",
-            "password": "wrong-password"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(bad_user.status(), StatusCode::UNAUTHORIZED);
-
-    // 4. CSRF defense blocks cross-site Sec-Fetch-Site and mismatched Origin
-    let csrf_fetch_site = client_a
-        .post(format!("{base_url}/api/tokens"))
-        .header("Sec-Fetch-Site", "cross-site")
-        .json(&json!({ "name": "evil" }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(csrf_fetch_site.status(), StatusCode::FORBIDDEN);
-
-    let csrf_origin = client_a
-        .post(format!("{base_url}/api/tokens"))
-        .header(ORIGIN, "https://attacker.example")
-        .json(&json!({ "name": "evil" }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(csrf_origin.status(), StatusCode::FORBIDDEN);
-
-    // 5. Same-origin token minting, listing, bearer auth, and cookie-fallback isolation
-    let create_tok = client_a
-        .post(format!("{base_url}/api/tokens"))
-        .header(ORIGIN, &base_url)
-        .json(&json!({ "name": "laptop-mcp" }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(create_tok.status(), StatusCode::CREATED);
-    let minted: Value = create_tok.json().await.unwrap();
-    let token_id = minted["id"].as_str().unwrap().to_string();
-    let raw_token = minted["token"].as_str().unwrap().to_string();
-    assert!(raw_token.starts_with("pat_"));
-
-    // Bearer token authenticates /api/auth/me without cookies (including case-insensitive scheme)
-    let bearer_me = bare_client
-        .get(format!("{base_url}/api/auth/me"))
-        .header(AUTHORIZATION, format!("BEARER {raw_token}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(bearer_me.status(), StatusCode::OK);
-    let bearer_user: Value = bearer_me.json().await.unwrap();
-    assert_eq!(bearer_user["email"], "leo@example.com");
-
-    // Unauthenticated /api/auth/me returns 401
-    let unauth_me = bare_client
-        .get(format!("{base_url}/api/auth/me"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(unauth_me.status(), StatusCode::UNAUTHORIZED);
-
-    // Logout rejects Authorization headers (403) and preserves any active browser session
-    let bearer_logout = client_a
-        .post(format!("{base_url}/api/auth/logout"))
-        .header(ORIGIN, &base_url)
-        .header(AUTHORIZATION, format!("Bearer {raw_token}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(bearer_logout.status(), StatusCode::FORBIDDEN);
-
-    let still_logged_in = client_a
-        .get(format!("{base_url}/api/auth/me"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(still_logged_in.status(), StatusCode::OK);
-
-    // Token listing returns metadata + updated lastUsedAt, never the raw token
-    let list_tok: Vec<Value> = client_a
-        .get(format!("{base_url}/api/tokens"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(list_tok.len(), 1);
-    assert!(list_tok[0].get("token").is_none());
-    assert!(list_tok[0]["lastUsedAt"].is_string());
-
-    // Bearer token cannot mint another token (SessionUser required -> 403 Forbidden)
-    let bearer_mint = bare_client
-        .post(format!("{base_url}/api/tokens"))
-        .header(AUTHORIZATION, format!("Bearer {raw_token}"))
-        .json(&json!({ "name": "escalate" }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(bearer_mint.status(), StatusCode::FORBIDDEN);
-
-    // Invalid Authorization header must NOT fall back to a valid session cookie
-    let bad_bearer_with_cookie = client_a
-        .get(format!("{base_url}/api/auth/me"))
-        .header(AUTHORIZATION, "Bearer pat_invalid_token")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(bad_bearer_with_cookie.status(), StatusCode::UNAUTHORIZED);
-
-    // User B cannot delete User A's personal access token
-    let wrong_owner_del = client_b
-        .delete(format!("{base_url}/api/tokens/{token_id}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(wrong_owner_del.status(), StatusCode::NOT_FOUND);
-
-    // User A revokes token; subsequent bearer call fails
-    let owner_del = client_a
-        .delete(format!("{base_url}/api/tokens/{token_id}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(owner_del.status(), StatusCode::NO_CONTENT);
-
-    let revoked_me = bare_client
-        .get(format!("{base_url}/api/auth/me"))
-        .header(AUTHORIZATION, format!("Bearer {raw_token}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(revoked_me.status(), StatusCode::UNAUTHORIZED);
-
-    // 6. Sliding session renewal extends DB expiry and re-emits Set-Cookie
-    sqlx::query("UPDATE sessions SET expires_at = now() + interval '5 days'")
-        .execute(&tdb.pool)
-        .await
-        .unwrap();
-
-    let login_fresh = bare_client
-        .post(format!("{base_url}/api/auth/login"))
-        .json(&json!({
-            "email": "leo@example.com",
-            "password": "very-strong-passphrase"
-        }))
-        .send()
-        .await
-        .unwrap();
-    let set_cookie = login_fresh
-        .headers()
-        .get("set-cookie")
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .split(';')
-        .next()
-        .unwrap()
-        .to_string();
-    assert!(set_cookie.starts_with("math_bites_session="));
-
-    sqlx::query("UPDATE sessions SET expires_at = now() + interval '5 days'")
-        .execute(&tdb.pool)
-        .await
-        .unwrap();
-
-    let renewed_resp = bare_client
-        .get(format!("{base_url}/api/auth/me"))
-        .header(COOKIE, &set_cookie)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(renewed_resp.status(), StatusCode::OK);
-    assert!(
-        renewed_resp.headers().get("set-cookie").is_some(),
-        "sliding renewal must refresh Set-Cookie when <15 days remain"
-    );
-
-    tdb.teardown().await;
+    upgraded_pool.close().await;
+    legacy_db.drop_db().await;
 }
 
 #[tokio::test]
-async fn closed_registration_allows_only_bootstrap_user() {
+async fn production_requires_edge_auth_unless_local_auth_enabled() {
     let Some(tdb) = TestDb::setup().await else {
         return;
     };
-    let base_url = spawn_in_process_server(tdb.pool.clone(), false).await;
+    let server_bin = env!("CARGO_BIN_EXE_math-bites");
+    let temp_dir = tempfile::tempdir().expect("tempdir");
+
+    let child = Command::new(server_bin)
+        .current_dir(temp_dir.path())
+        .env("DATABASE_URL", &tdb.db_url)
+        .env("APP_ENV", "production")
+        .env("FORWARD_AUTH_SECRET", "")
+        .env("CF_ACCESS_TEAM_DOMAIN", "")
+        .env("CF_ACCESS_AUD", "")
+        .env("ALLOW_LOCAL_AUTH", "false")
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("spawn math-bites binary");
+    let output = tokio::time::timeout(Duration::from_secs(5), child.wait_with_output())
+        .await
+        .expect("production rejection must exit promptly")
+        .expect("wait for math-bites binary");
+    assert!(
+        !output.status.success(),
+        "production startup must fail without edge auth or ALLOW_LOCAL_AUTH=true"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("FORWARD_AUTH_SECRET"),
+        "expected helpful error mentioning FORWARD_AUTH_SECRET, got: {stderr}"
+    );
+
+    let prod_cf_state = AppState {
+        secure_cookies: true,
+        cf_access: Some(rust_home_server::auth::CfAccessAuth::new(
+            rust_home_server::config::CfAccessConfig {
+                team_domain: "https://example.cloudflareaccess.com".to_string(),
+                aud: "aud-tag".to_string(),
+            },
+        )),
+        ..AppState::new(tdb.pool.clone()).with_meta(META)
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, build_router(prod_cf_state)).await;
+    });
     let client = reqwest::Client::new();
 
-    // Fresh DB reports registrationOpen=true so the initial bootstrap user can register
-    let before: Value = client
-        .get(format!("{base_url}/api/app"))
+    let http_origin_logout = client
+        .post(format!("http://{addr}/api/auth/logout"))
+        .header(ORIGIN, format!("http://{addr}"))
         .send()
         .await
-        .unwrap()
-        .json()
+        .unwrap();
+    assert_eq!(http_origin_logout.status(), StatusCode::FORBIDDEN);
+
+    let pw = rust_home_server::auth::hash_password("strong-passphrase".to_string())
         .await
         .unwrap();
-    assert_eq!(
-        before,
-        json!({ "registrationOpen": true, "cloudflareAccessEnabled": false, "forwardAuthEnabled": false })
-    );
-
-    // Race two simultaneous registrations against ALLOW_OPEN_REGISTRATION=false
-    let fut1 = client
-        .post(format!("{base_url}/api/auth/register"))
-        .json(&json!({
-            "email": "first@example.com",
-            "password": "first-strong-passphrase"
-        }))
-        .send();
-    let fut2 = client
-        .post(format!("{base_url}/api/auth/register"))
-        .json(&json!({
-            "email": "second@example.com",
-            "password": "second-strong-passphrase"
-        }))
-        .send();
-
-    let (r1, r2) = tokio::join!(fut1, fut2);
-    let mut statuses = [r1.unwrap().status(), r2.unwrap().status()];
-    statuses.sort_by_key(|s| s.as_u16());
-    assert_eq!(statuses, [StatusCode::CREATED, StatusCode::FORBIDDEN]);
-
-    let after: Value = client
-        .get(format!("{base_url}/api/app"))
+    let (_user, raw_session) = rust_home_server::auth::register_user_with_session(
+        &tdb.pool,
+        "seeded@example.com",
+        &pw,
+        "Seeded",
+        rust_home_server::timezone::DEFAULT_TIMEZONE_NAME,
+    )
+    .await
+    .unwrap();
+    let me = client
+        .get(format!("http://{addr}/api/auth/me"))
+        .header(COOKIE, format!("math_bites_session={raw_session}"))
         .send()
         .await
-        .unwrap()
-        .json()
-        .await
         .unwrap();
-    assert_eq!(
-        after,
-        json!({ "registrationOpen": false, "cloudflareAccessEnabled": false, "forwardAuthEnabled": false })
-    );
+    assert_eq!(me.status(), StatusCode::UNAUTHORIZED);
 
     tdb.teardown().await;
 }
@@ -1434,7 +1187,10 @@ async fn binaries_spa_healthcheck_and_mcp_stdio_end_to_end() {
         .env("DATABASE_URL", &tdb.db_url)
         .env("ADDR", addr.to_string())
         .env("APP_ENV", "development")
-        .env_remove("ALLOW_OPEN_REGISTRATION")
+        .env_remove("FORWARD_AUTH_SECRET")
+        .env_remove("CF_ACCESS_TEAM_DOMAIN")
+        .env_remove("CF_ACCESS_AUD")
+        .env_remove("ALLOW_LOCAL_AUTH")
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .kill_on_drop(true)
@@ -1534,6 +1290,15 @@ async fn binaries_spa_healthcheck_and_mcp_stdio_end_to_end() {
         .await
         .unwrap();
     assert_eq!(reg.status(), StatusCode::CREATED);
+    let set_cookie = reg
+        .headers()
+        .get(reqwest::header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(
+        set_cookie.starts_with("math_bites_session="),
+        "expected math_bites_session cookie, got: {set_cookie}"
+    );
 
     let second_reg = reqwest::Client::new()
         .post(format!("{base_url}/api/auth/register"))
@@ -1544,7 +1309,7 @@ async fn binaries_spa_healthcheck_and_mcp_stdio_end_to_end() {
         .send()
         .await
         .unwrap();
-    assert_eq!(second_reg.status(), StatusCode::FORBIDDEN);
+    assert_eq!(second_reg.status(), StatusCode::CREATED);
 
     let minted = mint_token_via_login(
         &base_url,
@@ -1668,502 +1433,6 @@ async fn binaries_spa_healthcheck_and_mcp_stdio_end_to_end() {
 }
 
 #[tokio::test]
-async fn cloudflare_access_auth_provisioning_and_logout_flow() {
-    use base64::Engine as _;
-    use rsa::RsaPrivateKey;
-    use rsa::pkcs8::EncodePrivateKey;
-    use rsa::traits::PublicKeyParts;
-
-    let Some(tdb) = TestDb::setup().await else {
-        return;
-    };
-
-    let team_domain = "https://household.cloudflareaccess.com";
-    let aud = "test-cf-aud";
-    let kid = "cf-test-key";
-
-    let mut rng = rsa::rand_core::OsRng;
-    let priv_key = RsaPrivateKey::new(&mut rng, 2048).expect("generate RSA key");
-    let pem = priv_key
-        .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
-        .expect("encode PEM");
-    let encoding_key =
-        jsonwebtoken::EncodingKey::from_rsa_pem(pem.as_bytes()).expect("encoding key");
-    let n = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(priv_key.n().to_bytes_be());
-    let e = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(priv_key.e().to_bytes_be());
-    let jwks: jsonwebtoken::jwk::JwkSet = serde_json::from_value(json!({
-        "keys": [{
-            "kty": "RSA",
-            "alg": "RS256",
-            "use": "sig",
-            "kid": kid,
-            "n": n,
-            "e": e,
-        }]
-    }))
-    .expect("parse JwkSet");
-
-    let sign_jwt = |email: &str| {
-        let now = chrono::Utc::now().timestamp();
-        let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256);
-        header.kid = Some(kid.to_string());
-        jsonwebtoken::encode(
-            &header,
-            &json!({
-                "email": email,
-                "iss": team_domain,
-                "aud": [aud],
-                "exp": now + 300,
-                "nbf": now - 10,
-            }),
-            &encoding_key,
-        )
-        .expect("sign CF Access JWT")
-    };
-
-    let household_dir = tempfile::tempdir().expect("household tempdir");
-    let png_b64 = base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\ncf-avatar");
-    let yaml_path = household_dir.path().join("users.yaml");
-    std::fs::write(
-        &yaml_path,
-        format!(
-            "users:\n  alice@example.com:\n    name: Alice Household\n    avatar: \"data:image/png;base64,{png_b64}\"\n"
-        ),
-    )
-    .unwrap();
-
-    let cf_auth = app::auth::CfAccessAuth::with_jwks(
-        app::config::CfAccessConfig {
-            team_domain: team_domain.to_string(),
-            aud: aud.to_string(),
-        },
-        jwks,
-    );
-    let state = AppState {
-        pool: tdb.pool.clone(),
-        secure_cookies: false,
-        allow_open_registration: false,
-        cf_access: Some(cf_auth),
-        forward_auth: None,
-        household: Some(app::household::HouseholdProfiles::new(yaml_path.clone())),
-    };
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(listener, build_router(state)).await.unwrap();
-    });
-    let base_url = format!("http://{addr}");
-    let client = reqwest::Client::new();
-
-    let app_info: Value = client
-        .get(format!("{base_url}/api/app"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(
-        app_info,
-        json!({ "registrationOpen": true, "cloudflareAccessEnabled": true, "forwardAuthEnabled": false })
-    );
-
-    // Pre-existing password-backed user links by email (case-insensitively) without losing
-    // their display name or password login.
-    let existing_reg = client
-        .post(format!("{base_url}/api/auth/register"))
-        .json(&json!({
-            "email": "carol@example.com",
-            "password": "carol-strong-passphrase",
-            "name": "Carol Custom"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(existing_reg.status(), StatusCode::CREATED);
-    let carol_local: Value = existing_reg.json().await.unwrap();
-
-    let carol_jwt = sign_jwt("Carol@Example.com");
-    let carol_cf: Value = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("Cf-Access-Jwt-Assertion", &carol_jwt)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(carol_cf["id"], carol_local["id"]);
-    assert_eq!(carol_cf["name"], "Carol Custom");
-
-    let carol_relogin = client
-        .post(format!("{base_url}/api/auth/login"))
-        .json(&json!({
-            "email": "carol@example.com",
-            "password": "carol-strong-passphrase"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(carol_relogin.status(), StatusCode::OK);
-
-    // Race two concurrent first requests to verify ON CONFLICT auto-provisioning
-    let jwt = sign_jwt("Alice@Example.com");
-    let req1 = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("Cf-Access-Jwt-Assertion", &jwt)
-        .send();
-    let req2 = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("Cf-Access-Jwt-Assertion", &jwt)
-        .send();
-    let (r1, r2) = tokio::join!(req1, req2);
-    let r1 = r1.unwrap();
-    let r2 = r2.unwrap();
-    assert_eq!(r1.status(), StatusCode::OK);
-    assert_eq!(r2.status(), StatusCode::OK);
-    let u1: Value = r1.json().await.unwrap();
-    let u2: Value = r2.json().await.unwrap();
-    assert_eq!(u1["id"], u2["id"]);
-    assert_eq!(u1["email"], "alice@example.com");
-    assert_eq!(u1["name"], "Alice Household");
-    let alice_id = u1["id"].as_str().expect("alice id");
-    assert!(
-        u1["avatarUrl"]
-            .as_str()
-            .is_some_and(|url| url.starts_with(&format!("/api/users/{alice_id}/avatar")))
-    );
-    let stored_alice_name = sqlx::query_scalar::<_, String>("SELECT name FROM users WHERE id = $1")
-        .bind(Uuid::parse_str(alice_id).unwrap())
-        .fetch_one(&tdb.pool)
-        .await
-        .unwrap();
-    assert_eq!(stored_alice_name, "Alice Household");
-
-    // CF Access user can mint a PAT via SessionUser and Bearer PAT takes precedence over CF JWT
-    let minted: Value = client
-        .post(format!("{base_url}/api/tokens"))
-        .header("Cf-Access-Jwt-Assertion", &jwt)
-        .json(&json!({ "name": "cf-mcp" }))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    let pat = minted["token"].as_str().expect("minted PAT");
-    let other_jwt = sign_jwt("bob@example.com");
-    let bearer_me: Value = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("Authorization", format!("Bearer {pat}"))
-        .header("Cf-Access-Jwt-Assertion", &other_jwt)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(bearer_me["email"], "alice@example.com");
-
-    // Logout with CF Access JWT returns 200 with Cloudflare logoutUrl
-    let cf_logout = client
-        .post(format!("{base_url}/api/auth/logout"))
-        .header("Cf-Access-Jwt-Assertion", &jwt)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(cf_logout.status(), StatusCode::OK);
-    let cf_logout_body: Value = cf_logout.json().await.unwrap();
-    assert_eq!(
-        cf_logout_body,
-        json!({ "logoutUrl": "/cdn-cgi/access/logout" })
-    );
-
-    // Logout without CF Access JWT returns 200 with logoutUrl: null
-    let plain_logout = client
-        .post(format!("{base_url}/api/auth/logout"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(plain_logout.status(), StatusCode::OK);
-    let plain_logout_body: Value = plain_logout.json().await.unwrap();
-    assert_eq!(plain_logout_body, json!({ "logoutUrl": null }));
-
-    // Local login and registration are rejected while Cloudflare Access credentials are present
-    let conflict_login = client
-        .post(format!("{base_url}/api/auth/login"))
-        .header("Cf-Access-Jwt-Assertion", &jwt)
-        .json(&json!({
-            "email": "bob@example.com",
-            "password": "bob-strong-passphrase"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(conflict_login.status(), StatusCode::CONFLICT);
-    assert!(conflict_login.headers().get("set-cookie").is_none());
-
-    let conflict_login_cookie = client
-        .post(format!("{base_url}/api/auth/login"))
-        .header(COOKIE, format!("CF_Authorization={jwt}"))
-        .json(&json!({
-            "email": "bob@example.com",
-            "password": "bob-strong-passphrase"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(conflict_login_cookie.status(), StatusCode::CONFLICT);
-
-    let conflict_register = client
-        .post(format!("{base_url}/api/auth/register"))
-        .header("Cf-Access-Jwt-Assertion", &jwt)
-        .json(&json!({
-            "email": "bob@example.com",
-            "password": "bob-strong-passphrase"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(conflict_register.status(), StatusCode::CONFLICT);
-    assert!(conflict_register.headers().get("set-cookie").is_none());
-
-    // Passwordless CF-provisioned user cannot sign in locally without a password
-    let passwordless_login = client
-        .post(format!("{base_url}/api/auth/login"))
-        .json(&json!({
-            "email": "alice@example.com",
-            "password": "any-attempted-password"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(passwordless_login.status(), StatusCode::UNAUTHORIZED);
-    assert!(passwordless_login.headers().get("set-cookie").is_none());
-
-    // Cookie-only CF_Authorization authenticates browser requests
-    let cookie_me = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header(COOKIE, format!("CF_Authorization={jwt}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(cookie_me.status(), StatusCode::OK);
-    let cookie_user: Value = cookie_me.json().await.unwrap();
-    assert_eq!(cookie_user["email"], "alice@example.com");
-
-    // Subsequent CF authentication reflects manifest updates without rewriting the stored DB name
-    std::fs::write(
-        &yaml_path,
-        "users:\n  alice@example.com:\n    name: Alice Updated\n",
-    )
-    .unwrap();
-    let updated_cf_me: Value = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("Cf-Access-Jwt-Assertion", &jwt)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(updated_cf_me["name"], "Alice Updated");
-    assert!(updated_cf_me["avatarUrl"].is_null());
-    let stored_alice_name_after =
-        sqlx::query_scalar::<_, String>("SELECT name FROM users WHERE id = $1")
-            .bind(Uuid::parse_str(alice_id).unwrap())
-            .fetch_one(&tdb.pool)
-            .await
-            .unwrap();
-    assert_eq!(stored_alice_name_after, "Alice Household");
-
-    // Invalid CF JWT must not fall back to a valid local session cookie
-    let local_session = app::auth::create_session(
-        &tdb.pool,
-        Uuid::parse_str(u1["id"].as_str().unwrap()).unwrap(),
-    )
-    .await
-    .unwrap();
-    let bad_cf_with_session = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header(
-            COOKIE,
-            format!("{}={local_session}", app::auth::SESSION_COOKIE_NAME),
-        )
-        .header("Cf-Access-Jwt-Assertion", "not-a-valid-jwt")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(bad_cf_with_session.status(), StatusCode::UNAUTHORIZED);
-
-    tdb.teardown().await;
-}
-
-#[tokio::test]
-async fn household_profiles_override_name_and_serve_authenticated_avatars() {
-    use base64::Engine as _;
-
-    let Some(tdb) = TestDb::setup().await else {
-        return;
-    };
-
-    let household_dir = tempfile::tempdir().expect("household tempdir");
-    let png_bytes = b"\x89PNG\r\n\x1a\nhousehold-avatar";
-    let png_b64 = base64::engine::general_purpose::STANDARD.encode(png_bytes);
-    let yaml_path = household_dir.path().join("users.yaml");
-    std::fs::write(
-        &yaml_path,
-        format!(
-            "users:\n  robert@example.com:\n    name: Robert Example\n    avatar: \"data:image/png;base64,{png_b64}\"\n"
-        ),
-    )
-    .unwrap();
-
-    let state = AppState {
-        pool: tdb.pool.clone(),
-        secure_cookies: false,
-        allow_open_registration: true,
-        cf_access: None,
-        forward_auth: None,
-        household: Some(app::household::HouseholdProfiles::new(yaml_path.clone())),
-    };
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(listener, build_router(state)).await.unwrap();
-    });
-    let base_url = format!("http://{addr}");
-
-    let authed = reqwest::Client::builder()
-        .cookie_store(true)
-        .build()
-        .unwrap();
-    let anon = reqwest::Client::new();
-
-    let reg = authed
-        .post(format!("{base_url}/api/auth/register"))
-        .json(&json!({
-            "email": "robert@example.com",
-            "password": "very-strong-passphrase"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(reg.status(), StatusCode::CREATED);
-    let user: Value = reg.json().await.unwrap();
-    let user_id = user["id"].as_str().expect("user id");
-    assert_eq!(user["name"], "Robert Example");
-    let avatar_url = user["avatarUrl"].as_str().expect("avatarUrl");
-    assert!(avatar_url.starts_with(&format!("/api/users/{user_id}/avatar")));
-
-    // Password login also returns hydrated household name and avatarUrl
-    let login_resp = anon
-        .post(format!("{base_url}/api/auth/login"))
-        .json(&json!({
-            "email": "robert@example.com",
-            "password": "very-strong-passphrase"
-        }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(login_resp.status(), StatusCode::OK);
-    let login_user: Value = login_resp.json().await.unwrap();
-    assert_eq!(login_user["name"], "Robert Example");
-    assert_eq!(login_user["avatarUrl"], avatar_url);
-
-    // Unauthenticated callers cannot fetch avatars
-    let unauth_resp = anon
-        .get(format!("{base_url}{avatar_url}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(unauth_resp.status(), StatusCode::UNAUTHORIZED);
-
-    // Authenticated callers receive the avatar image with nosniff header
-    let avatar_resp = authed
-        .get(format!("{base_url}{avatar_url}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(avatar_resp.status(), StatusCode::OK);
-    assert_eq!(
-        avatar_resp
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok()),
-        Some("image/png")
-    );
-    assert_eq!(
-        avatar_resp
-            .headers()
-            .get(reqwest::header::X_CONTENT_TYPE_OPTIONS)
-            .and_then(|v| v.to_str().ok()),
-        Some("nosniff")
-    );
-    assert_eq!(avatar_resp.bytes().await.unwrap().as_ref(), png_bytes);
-
-    // Bearer tokens also receive hydrated household profiles and can fetch avatars
-    let tok_resp = authed
-        .post(format!("{base_url}/api/tokens"))
-        .json(&json!({ "name": "household-pat" }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(tok_resp.status(), StatusCode::CREATED);
-    let tok_body: Value = tok_resp.json().await.unwrap();
-    let bearer = format!("Bearer {}", tok_body["token"].as_str().unwrap());
-
-    let pat_me = anon
-        .get(format!("{base_url}/api/auth/me"))
-        .header(reqwest::header::AUTHORIZATION, &bearer)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(pat_me.status(), StatusCode::OK);
-    let pat_user: Value = pat_me.json().await.unwrap();
-    assert_eq!(pat_user["name"], "Robert Example");
-    assert_eq!(pat_user["avatarUrl"], avatar_url);
-
-    let pat_avatar = anon
-        .get(format!("{base_url}{avatar_url}"))
-        .header(reqwest::header::AUTHORIZATION, &bearer)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(pat_avatar.status(), StatusCode::OK);
-    assert_eq!(pat_avatar.bytes().await.unwrap().as_ref(), png_bytes);
-
-    // Updating users.yaml hot-reloads on /api/auth/me without changing the DB row
-    std::fs::write(&yaml_path, "users:\n  robert@example.com:\n    name: Rob\n").unwrap();
-    let me_resp = authed
-        .get(format!("{base_url}/api/auth/me"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(me_resp.status(), StatusCode::OK);
-    let me_user: Value = me_resp.json().await.unwrap();
-    assert_eq!(me_user["name"], "Rob");
-    assert!(me_user["avatarUrl"].is_null());
-
-    // Previously issued avatar URL now returns 404 after removal
-    let removed_avatar_resp = authed
-        .get(format!("{base_url}{avatar_url}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(removed_avatar_resp.status(), StatusCode::NOT_FOUND);
-
-    let stored_name = sqlx::query_scalar::<_, String>("SELECT name FROM users WHERE id = $1")
-        .bind(uuid::Uuid::parse_str(user_id).unwrap())
-        .fetch_one(&tdb.pool)
-        .await
-        .unwrap();
-    assert_eq!(stored_name, "Robert Example");
-
-    tdb.teardown().await;
-}
-
-#[tokio::test]
 async fn puzzles_seed_play_streak_and_ingest_lifecycle() {
     let Some(tdb) = TestDb::setup().await else {
         return;
@@ -2192,7 +1461,7 @@ async fn puzzles_seed_play_streak_and_ingest_lifecycle() {
         .expect("ensure_seeded must survive fingerprint collision with non-seed row");
     assert_eq!(collision_seed, 0);
 
-    let base_url = spawn_in_process_server(tdb.pool.clone(), true).await;
+    let base_url = spawn_in_process_server(tdb.pool.clone()).await;
     let client = reqwest::Client::builder()
         .cookie_store(true)
         .build()
@@ -2743,7 +2012,7 @@ async fn mcp_puzzle_tools_work_over_stdio() {
         return;
     };
 
-    let base_url = spawn_in_process_server(tdb.pool.clone(), true).await;
+    let base_url = spawn_in_process_server(tdb.pool.clone()).await;
     let client = reqwest::Client::builder()
         .cookie_store(true)
         .build()
@@ -2981,7 +2250,7 @@ async fn digits_and_make_1_gameplay_and_alternate_solutions() {
     };
     app::seeds::ensure_seeded(&tdb.pool).await.unwrap();
 
-    let base_url = spawn_in_process_server(tdb.pool.clone(), true).await;
+    let base_url = spawn_in_process_server(tdb.pool.clone()).await;
     let client = reqwest::Client::builder()
         .cookie_store(true)
         .build()
@@ -3118,262 +2387,6 @@ async fn digits_and_make_1_gameplay_and_alternate_solutions() {
         .unwrap();
     assert_eq!(m1_win["progress"]["status"], "solved");
     assert_eq!(m1_win["solution"]["expression"], "(7 - 5) / (3 - 1)");
-
-    tdb.teardown().await;
-}
-
-#[tokio::test]
-async fn forward_auth_provisioning_isolation_and_cf_access_portability() {
-    use base64::Engine as _;
-    use rsa::RsaPrivateKey;
-    use rsa::pkcs8::EncodePrivateKey;
-    use rsa::traits::PublicKeyParts;
-
-    let Some(tdb) = TestDb::setup().await else {
-        return;
-    };
-
-    let household_dir = tempfile::tempdir().expect("household tempdir");
-    let png_b64 = base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\nfa-avatar");
-    let yaml_path = household_dir.path().join("users.yaml");
-    std::fs::write(
-        &yaml_path,
-        format!(
-            "users:\n  alice@example.com:\n    name: Alice Household\n    avatar: \"data:image/png;base64,{png_b64}\"\n"
-        ),
-    )
-    .unwrap();
-
-    let secret = "forward-auth-shared-secret-0123456789abcdef";
-    let fa_state = AppState {
-        pool: tdb.pool.clone(),
-        secure_cookies: false,
-        allow_open_registration: true,
-        cf_access: None,
-        forward_auth: Some(app::auth::ForwardAuth::new(
-            app::config::ForwardAuthConfig {
-                secret: secret.to_string(),
-            },
-        )),
-        household: Some(app::household::HouseholdProfiles::new(yaml_path.clone())),
-    };
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(listener, build_router(fa_state)).await.unwrap();
-    });
-    let base_url = format!("http://{addr}");
-    let client = reqwest::Client::new();
-
-    let app_info: Value = client
-        .get(format!("{base_url}/api/app"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(
-        app_info,
-        json!({ "registrationOpen": false, "cloudflareAccessEnabled": false, "forwardAuthEnabled": true })
-    );
-
-    let reg_resp = client
-        .post(format!("{base_url}/api/auth/register"))
-        .json(&json!({ "email": "bob@example.com", "password": "strong-password-123" }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(reg_resp.status(), StatusCode::CONFLICT);
-
-    let login_resp = client
-        .post(format!("{base_url}/api/auth/login"))
-        .json(&json!({ "email": "bob@example.com", "password": "strong-password-123" }))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(login_resp.status(), StatusCode::CONFLICT);
-
-    let no_secret = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("X-Auth-Request-Email", "alice@example.com")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(no_secret.status(), StatusCode::UNAUTHORIZED);
-
-    let bad_secret = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("X-Auth-Request-Email", "alice@example.com")
-        .header(
-            "X-Forward-Auth-Secret",
-            "wrong-secret-value-000000000000000",
-        )
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(bad_secret.status(), StatusCode::UNAUTHORIZED);
-
-    let req1 = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("X-Auth-Request-Email", "Alice@Example.com")
-        .header("X-Forward-Auth-Secret", secret)
-        .send();
-    let req2 = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header("X-Auth-Request-Email", "Alice@Example.com")
-        .header("X-Forward-Auth-Secret", secret)
-        .send();
-    let (r1, r2) = tokio::join!(req1, req2);
-    let r1 = r1.unwrap();
-    let r2 = r2.unwrap();
-    assert_eq!(r1.status(), StatusCode::OK);
-    assert_eq!(r2.status(), StatusCode::OK);
-    let u1: Value = r1.json().await.unwrap();
-    let u2: Value = r2.json().await.unwrap();
-    assert_eq!(u1["id"], u2["id"]);
-    assert_eq!(u1["email"], "alice@example.com");
-    assert_eq!(u1["name"], "Alice Household");
-    let alice_id = Uuid::parse_str(u1["id"].as_str().unwrap()).unwrap();
-
-    let raw_session = app::auth::create_session(&tdb.pool, alice_id)
-        .await
-        .unwrap();
-    let cookie_only = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header(
-            reqwest::header::COOKIE,
-            format!("{}={raw_session}", app::auth::SESSION_COOKIE_NAME),
-        )
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(cookie_only.status(), StatusCode::UNAUTHORIZED);
-
-    let minted: Value = client
-        .post(format!("{base_url}/api/tokens"))
-        .header("X-Auth-Request-Email", "alice@example.com")
-        .header("X-Forward-Auth-Secret", secret)
-        .json(&json!({ "name": "lan-mcp" }))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    let pat = minted["token"].as_str().unwrap();
-
-    let pat_me: Value = client
-        .get(format!("{base_url}/api/auth/me"))
-        .header(reqwest::header::AUTHORIZATION, format!("Bearer {pat}"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(pat_me["id"], u1["id"]);
-
-    let pat_tokens = client
-        .get(format!("{base_url}/api/tokens"))
-        .header(reqwest::header::AUTHORIZATION, format!("Bearer {pat}"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(pat_tokens.status(), StatusCode::FORBIDDEN);
-
-    let logout_resp: Value = client
-        .post(format!("{base_url}/api/auth/logout"))
-        .header("X-Auth-Request-Email", "alice@example.com")
-        .header("X-Forward-Auth-Secret", secret)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(logout_resp, json!({ "logoutUrl": "/oauth2/sign_out" }));
-
-    let no_redirect_client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .unwrap();
-    let reauth_resp = no_redirect_client
-        .get(format!("{base_url}/api/auth/reauth"))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(reauth_resp.status(), StatusCode::SEE_OTHER);
-    assert_eq!(
-        reauth_resp
-            .headers()
-            .get(reqwest::header::LOCATION)
-            .and_then(|v| v.to_str().ok()),
-        Some("/")
-    );
-
-    let team_domain = "https://household.cloudflareaccess.com";
-    let aud = "test-portability-aud";
-    let kid = "cf-port-key";
-    let mut rng = rsa::rand_core::OsRng;
-    let priv_key = RsaPrivateKey::new(&mut rng, 2048).expect("generate RSA key");
-    let pem = priv_key
-        .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
-        .expect("encode PEM");
-    let encoding_key =
-        jsonwebtoken::EncodingKey::from_rsa_pem(pem.as_bytes()).expect("encoding key");
-    let n = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(priv_key.n().to_bytes_be());
-    let e = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(priv_key.e().to_bytes_be());
-    let jwks: jsonwebtoken::jwk::JwkSet = serde_json::from_value(json!({
-        "keys": [{ "kty": "RSA", "alg": "RS256", "use": "sig", "kid": kid, "n": n, "e": e }]
-    }))
-    .unwrap();
-    let cf_state = AppState {
-        pool: tdb.pool.clone(),
-        secure_cookies: false,
-        allow_open_registration: false,
-        cf_access: Some(app::auth::CfAccessAuth::with_jwks(
-            app::config::CfAccessConfig {
-                team_domain: team_domain.to_string(),
-                aud: aud.to_string(),
-            },
-            jwks,
-        )),
-        forward_auth: None,
-        household: Some(app::household::HouseholdProfiles::new(yaml_path)),
-    };
-    let cf_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let cf_addr = cf_listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        axum::serve(cf_listener, build_router(cf_state))
-            .await
-            .unwrap();
-    });
-    let now = chrono::Utc::now().timestamp();
-    let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256);
-    header.kid = Some(kid.to_string());
-    let jwt = jsonwebtoken::encode(
-        &header,
-        &json!({
-            "email": "ALICE@EXAMPLE.COM",
-            "iss": team_domain,
-            "aud": [aud],
-            "exp": now + 300,
-            "nbf": now - 10,
-        }),
-        &encoding_key,
-    )
-    .unwrap();
-    let cf_me: Value = client
-        .get(format!("http://{cf_addr}/api/auth/me"))
-        .header("Cf-Access-Jwt-Assertion", &jwt)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_eq!(cf_me["id"], u1["id"]);
 
     tdb.teardown().await;
 }

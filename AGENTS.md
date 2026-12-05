@@ -4,25 +4,32 @@ Guidance for AI coding agents working in `robert-crandall/math-bites`.
 
 ## Overview
 
-`math-bites` is a self-hosted homelab web application and local `stdio` MCP server starter built on **Rust + Solid 2.0**.
+`math-bites` is a self-hosted homelab web application and local `stdio` MCP server built on **`rust-home-server` + Solid 2.0**.
 
-- **Backend**: Rust 2024 (`1.95+`), Axum `0.8`, SQLx `0.8` (PostgreSQL 18), `utoipa` + `utoipa-axum` (OpenAPI 3.1), Argon2id sessions + `pat_` personal access tokens, `rust-embed` SPA serving.
-- **MCP server**: `math-bites-mcp` (`rmcp` over local `stdio`), talking to the HTTP API using `~/.config/math-bites.json` (`MCP_APP_URL` / `MCP_APP_TOKEN` overrides).
-- **Frontend**: Solid `2.0` (`solid-js@2.0.0-rc.*`, `@solidjs/web`, `@solidjs/vite-plugin`), Tailwind CSS `4` (`@tailwindcss/vite`) + DaisyUI `5`, Vite `8`, Vitest `5`, Bun `1.3.x`, and `openapi-fetch` + `openapi-typescript`.
+- **Shared backend (`rust_home_server` crate)**: Auth (Argon2id cookies, `pat_` bearer tokens, `FORWARD_AUTH_SECRET`, `CF_ACCESS_*`), PostgreSQL core migrations (`rust_home_server::db::CORE_MIGRATOR`), household profiles, IANA timezones, optional file uploads, optional Web Push, and `Idempotency-Key` middleware. Upgrade by bumping the `rust-home-server` git tag/rev in `Cargo.toml` and running `cargo update -p rust-home-server`.
+- **App backend (`src/`)**: Rust 2024 (`1.95+`), Axum `0.8`, SQLx `0.8` (PostgreSQL 18), `utoipa` + `utoipa-axum` (OpenAPI 3.1), `rust-embed` SPA serving. `src/lib.rs` defines `META` (`AppMeta`), `APP_MIGRATOR`, `LEGACY_SKIP_CORE_MIGRATIONS`, `connect_and_migrate`, `build_openapi_router`, `openapi_spec`, and `build_router`. Domain puzzle code lives in `src/game_routes.rs`, `src/puzzles/`, `src/seeds.rs`, and `src/store.rs`.
+- **MCP server**: `math-bites-mcp` (`rmcp` over local `stdio`), talking to the HTTP API using `rust_home_server::apiclient::{ApiClient, ClientConfig}` and `~/.config/math-bites.json` (`MCP_APP_URL` / `MCP_APP_TOKEN` overrides).
+- **Frontend**: Solid `2.0` (`solid-js@2.0.0-rc.*`, `@solidjs/web`, `@solidjs/vite-plugin`), Tailwind CSS `4` (`@tailwindcss/vite`) + DaisyUI `5`, Vite `8`, Vitest `5`, Bun `1.3+`, and `openapi-fetch` + `openapi-typescript`.
 
 ## Authentication & Security Model
 
-- Registration defaults to first-account-only (`ALLOW_OPEN_REGISTRATION=false`, enforced under a Postgres transaction advisory lock); set `ALLOW_OPEN_REGISTRATION=true` for multi-user apps where each user registers their own account.
-- Browser mutations (`/api/...` unsafe methods) are protected by `HttpOnly; SameSite=Lax` cookies plus `Sec-Fetch-Site` / `Origin` CSRF checks in `src/auth.rs`.
-- Bearer token callers (`Authorization: Bearer pat_<uuid>_<secret>`) bypass cookie fallback completely: if an `Authorization` header is present, cookies are never consulted.
+- Production (`APP_ENV=production`) fails closed unless edge auth is configured (`FORWARD_AUTH_SECRET` for LAN `oauth2-proxy` or `CF_ACCESS_*` for Cloudflare Access), or `ALLOW_LOCAL_AUTH=true` is explicitly set. Local development allows local email/password auth out of the box.
+- Browser mutations (`/api/...` unsafe methods) are protected by `HttpOnly; SameSite=Lax` cookies (`math_bites_session`) plus `Sec-Fetch-Site` / `Origin` CSRF checks.
+- Bearer token callers (`Authorization: Bearer pat_<uuid>_<secret>`) bypass cookie and edge-auth fallback completely: if an `Authorization` header is present, cookies are never consulted.
 
 ## Single-Source-of-Truth API Contract
 
-1. Add or update Axum handlers and request/response `#[derive(ToSchema)]` structs in `src/routes.rs` (or domain route modules wired into `routes::build_openapi_router`).
+1. Add or update Axum handlers and request/response `#[derive(ToSchema)]` structs in `src/game_routes.rs` (merged into `core_openapi_router(&META, ...)` via `src/lib.rs`).
 2. Run `make spec` to regenerate both `docs/openapi.json` and `web/src/lib/api/schema.d.ts`.
 3. Never hand-edit `docs/openapi.json` or `web/src/lib/api/schema.d.ts`. CI's `spec` job runs `make spec` without Postgres or `web/build` and fails on any diff.
 4. Keep `#[derive(Embed)]` isolated to `src/bin/server.rs` so `cargo run --bin openapi` never depends on `web/build`.
 5. Keep `[profile.release.build-override] debug = 1` in `Cargo.toml` so macOS `ld`/`dyld` links `sqlx-macros` cleanly during `--release` builds without changing the stripped release binaries.
+
+## Database Migrations (`migrations/`)
+
+- `0001_auth.sql`..`0004_digits_and_make1.sql` are frozen already-applied sequential migrations. Never rename, edit, or delete them (`0001` and `0002` are covered in `LEGACY_SKIP_CORE_MIGRATIONS`).
+- Create all new app migrations with `make migration NAME=<snake_case>` (`YYYYMMDDHHMMSS_<snake_case>.sql`). Never add new `000N_` sequential migrations.
+- `rust_home_server::db::connect_and_migrate_with` merges `CORE_MIGRATOR` (minus `LEGACY_SKIP_CORE_MIGRATIONS`) and `APP_MIGRATOR` into one strict sorted migrator and rejects duplicate versions before touching Postgres.
 
 ## Solid 2.0 Rules (Do Not Write Solid 1.x or React)
 
@@ -59,7 +66,7 @@ Read `web/node_modules/solid-js/CHEATSHEET.md` whenever touching `web/`. Solid 2
 
 ## Commands
 
-- `make init MODULE=github.com/you/app NAME="My App" ICON=path/to/icon.png` - rename all template references and generate new PWA icons (`web/public/icon-192.png`, `web/public/icon-512.png`) from a square PNG (`>= 512x512`, distinct from the default template icon).
+- `make migration NAME=<snake_case>` - create a new UTC-timestamped SQL migration in `migrations/`.
 - `make icons ICON=path/to/icon.png` - regenerate `web/public/icon-192.png` and `web/public/icon-512.png` from a square PNG (`>= 512x512`).
 - `make setup` - install frontend dependencies, copy `.env` if absent, and build `web/build`.
 - `make dev` - start the Rust API server on `:8080` and Vite HMR on `:5173`.

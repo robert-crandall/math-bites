@@ -91,7 +91,13 @@ export function AuthScreen() {
             )}
           </Show>
 
-          <Show when={!auth.forwardAuthEnabled() && !auth.sessionExpired()}>
+          <Show
+            when={
+              !auth.forwardAuthEnabled() &&
+              !(auth.cloudflareAccessEnabled() && !auth.registrationOpen()) &&
+              !auth.sessionExpired()
+            }
+          >
             <form class="flex flex-col gap-4" onSubmit={(e) => void handleSubmit(e)}>
               <Show when={isRegister()}>
                 <div class="flex flex-col gap-1.5">

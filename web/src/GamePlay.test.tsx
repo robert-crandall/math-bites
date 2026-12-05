@@ -56,7 +56,9 @@ const TEST_USER: User = {
   id: "00000000-0000-0000-0000-000000000001",
   email: "robert@example.com",
   name: "Robert",
+  timezone: "UTC",
   createdAt: "2026-11-30T00:00:00Z",
+  updatedAt: "2026-11-30T00:00:00Z",
 };
 
 function makeSudokuSession(id: string): PlaySessionResponse {
@@ -1205,7 +1207,9 @@ describe("Math Bites gameplay flows", () => {
       id: "00000000-0000-0000-0000-000000000002",
       email: "other@example.com",
       name: "Other",
+      timezone: "UTC",
       createdAt: "2026-11-30T00:00:00Z",
+      updatedAt: "2026-11-30T00:00:00Z",
     };
     const overview: OverviewResponse = {
       stats: { currentStreak: 0, bestStreak: 0, solvedToday: 0, totalSolved: 0 },

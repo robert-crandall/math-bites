@@ -3,20 +3,73 @@
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use chrono::{DateTime, NaiveDate, Utc};
+use rust_home_server::auth::AuthenticatedUser;
+use rust_home_server::routes::{ApiError, AppState, ErrorBody};
 use serde::Deserialize;
-use utoipa::{IntoParams, ToSchema};
+use utoipa::{IntoParams, OpenApi, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
 
-use crate::auth::AuthenticatedUser;
+use crate::puzzles::crossmath::{CrossmathPuzzle, CrossmathSolution, CrossmathState};
+use crate::puzzles::digits::{DigitsOp, DigitsPuzzle, DigitsSolution, DigitsState, DigitsStep};
+use crate::puzzles::eqsearch::{
+    EquationPlacement, EquationSearchPuzzle, EquationSearchSolution, EquationSearchState,
+};
+use crate::puzzles::kenken::{KenKenCage, KenKenPuzzle, KenKenSolution, KenKenState};
+use crate::puzzles::make1::{Make1Puzzle, Make1Solution, Make1State};
+use crate::puzzles::nerdle::{
+    NerdleGuessRow, NerdleMark, NerdlePuzzle, NerdleSolution, NerdleState,
+};
+use crate::puzzles::notouch::{NoTouchNode, NoTouchPuzzle, NoTouchSolution, NoTouchState};
+use crate::puzzles::sudoku::{MiniSudokuPuzzle, MiniSudokuSolution, MiniSudokuState};
 use crate::puzzles::{Difficulty, GameType, PlayAction, PuzzleStatus};
-use crate::routes::{ApiError, AppState, ErrorBody};
 use crate::seeds::{GameSchemaDoc, game_schema_docs};
 use crate::store::{
     self, BatchCreateRequest, BatchCreateResponse, LifecycleRequest, ListPuzzlesFilter,
     OverviewResponse, PlaySessionResponse, PuzzleListResponse, PuzzleSummary, UpdatePuzzleRequest,
 };
+
+#[derive(OpenApi)]
+#[openapi(
+    components(schemas(
+        NerdlePuzzle,
+        NerdleSolution,
+        NerdleMark,
+        NerdleGuessRow,
+        NerdleState,
+        CrossmathPuzzle,
+        CrossmathSolution,
+        CrossmathState,
+        NoTouchNode,
+        NoTouchPuzzle,
+        NoTouchSolution,
+        NoTouchState,
+        EquationPlacement,
+        EquationSearchPuzzle,
+        EquationSearchSolution,
+        EquationSearchState,
+        KenKenCage,
+        KenKenPuzzle,
+        KenKenSolution,
+        KenKenState,
+        MiniSudokuPuzzle,
+        MiniSudokuSolution,
+        MiniSudokuState,
+        DigitsOp,
+        DigitsStep,
+        DigitsPuzzle,
+        DigitsSolution,
+        DigitsState,
+        Make1Puzzle,
+        Make1Solution,
+        Make1State,
+    )),
+    tags(
+        (name = "puzzles", description = "Pre-generated math puzzles, gameplay, streaks, and ingest")
+    )
+)]
+struct GameApiDoc;
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[serde(rename_all = "camelCase")]
@@ -314,8 +367,8 @@ pub async fn restore_puzzle(
     Ok(Json(restored))
 }
 
-pub fn attach_game_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
+pub fn app_routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::with_openapi(GameApiDoc::openapi())
         .routes(routes!(get_overview))
         .routes(routes!(get_puzzle_schemas))
         .routes(routes!(list_puzzles))
