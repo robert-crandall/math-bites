@@ -1,0 +1,281 @@
+/* Replaceable DaisyUI 5 theme definitions and semantic tokens.
+ * Components consume DaisyUI classes and semantic roles so palettes can
+ * change here without touching component markup.
+ */
+@plugin "daisyui" {
+  themes: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true;
+  color-scheme: light;
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(97.2% 0.004 152);
+  --color-base-300: oklch(90% 0.01 152);
+  --color-base-content: oklch(22% 0.018 152);
+  --color-primary: oklch(46% 0.12 152);
+  --color-primary-content: oklch(99% 0.004 152);
+  --color-secondary: oklch(52% 0.055 162);
+  --color-secondary-content: oklch(99% 0.004 160);
+  --color-accent: oklch(46% 0.075 165);
+  --color-accent-content: oklch(99% 0.004 160);
+  --color-neutral: oklch(28% 0.02 152);
+  --color-neutral-content: oklch(98% 0.004 152);
+  --color-info: oklch(52% 0.09 225);
+  --color-info-content: oklch(99% 0.004 225);
+  --color-success: oklch(48% 0.12 152);
+  --color-success-content: oklch(99% 0.004 152);
+  --color-warning: oklch(52% 0.13 70);
+  --color-warning-content: oklch(99% 0.008 75);
+  --color-error: oklch(48% 0.16 25);
+  --color-error-content: oklch(99% 0.006 25);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "dark";
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: oklch(21.5% 0.005 265);
+  --color-base-200: oklch(16% 0.004 265);
+  --color-base-300: oklch(30% 0.008 265);
+  --color-base-content: oklch(94% 0.004 265);
+  --color-primary: oklch(77% 0.065 250);
+  --color-primary-content: oklch(16% 0.02 250);
+  --color-secondary: oklch(68% 0.05 265);
+  --color-secondary-content: oklch(16% 0.02 265);
+  --color-accent: oklch(74% 0.08 265);
+  --color-accent-content: oklch(16% 0.025 265);
+  --color-neutral: oklch(30% 0.008 265);
+  --color-neutral-content: oklch(94% 0.004 265);
+  --color-info: oklch(74% 0.1 225);
+  --color-info-content: oklch(16% 0.02 225);
+  --color-success: oklch(72% 0.14 152);
+  --color-success-content: oklch(16% 0.03 152);
+  --color-warning: oklch(79% 0.13 80);
+  --color-warning-content: oklch(18% 0.03 80);
+  --color-error: oklch(71% 0.16 22);
+  --color-error-content: oklch(16% 0.03 22);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --color-muted: color-mix(in oklch, var(--color-base-content) 72%, var(--color-base-100));
+  --color-field-border: color-mix(in oklch, var(--color-base-content) 55%, var(--color-base-100));
+  --color-focus: var(--color-primary);
+}
+
+/* Per-puzzle dark palettes (inert in light mode).
+ * Defaults on :root ensure unknown game types fall back safely to Graphite.
+ */
+:root {
+  --p-b1: oklch(21.5% 0.005 265);
+  --p-b2: oklch(16% 0.004 265);
+  --p-b3: oklch(30% 0.008 265);
+  --p-bc: oklch(94% 0.004 265);
+  --p-primary: oklch(77% 0.065 250);
+  --p-pc: oklch(16% 0.02 250);
+  --p-success: oklch(72% 0.14 152);
+  --p-suc: oklch(16% 0.03 152);
+  --p-warning: oklch(79% 0.13 80);
+  --p-wac: oklch(18% 0.03 80);
+  --p-error: oklch(71% 0.16 22);
+  --p-erc: oklch(16% 0.03 22);
+}
+
+/* Nerdle: Midnight Slate */
+:root:has([data-game-play="nerdle"]),
+[data-game="nerdle"] {
+  --p-b1: oklch(22% 0.02 255);
+  --p-b2: oklch(16.5% 0.018 255);
+  --p-b3: oklch(30% 0.026 255);
+  --p-bc: oklch(94% 0.008 255);
+  --p-primary: oklch(74% 0.135 232);
+  --p-pc: oklch(16% 0.03 240);
+  --p-success: oklch(72% 0.145 152);
+  --p-suc: oklch(16% 0.03 152);
+  --p-warning: oklch(79% 0.13 78);
+  --p-wac: oklch(18% 0.03 78);
+  --p-error: oklch(71% 0.16 22);
+  --p-erc: oklch(16% 0.03 22);
+}
+
+/* KenKen: Graphite & Indigo */
+:root:has([data-game-play="kenken"]),
+[data-game="kenken"] {
+  --p-b1: oklch(21.5% 0.005 265);
+  --p-b2: oklch(16% 0.004 265);
+  --p-b3: oklch(30% 0.008 265);
+  --p-bc: oklch(94% 0.004 265);
+  --p-primary: oklch(73% 0.145 272);
+  --p-pc: oklch(16% 0.03 272);
+  --p-success: oklch(72% 0.14 152);
+  --p-suc: oklch(16% 0.03 152);
+  --p-warning: oklch(79% 0.13 80);
+  --p-wac: oklch(18% 0.03 80);
+  --p-error: oklch(71% 0.16 22);
+  --p-erc: oklch(16% 0.03 22);
+}
+
+/* Mini Sudoku: Nordic Dusk */
+:root:has([data-game-play="mini_sudoku"]),
+[data-game="mini_sudoku"] {
+  --p-b1: oklch(26.5% 0.022 252);
+  --p-b2: oklch(22% 0.02 252);
+  --p-b3: oklch(34.5% 0.026 252);
+  --p-bc: oklch(93% 0.01 245);
+  --p-primary: oklch(78% 0.095 208);
+  --p-pc: oklch(18% 0.025 225);
+  --p-success: oklch(75% 0.115 145);
+  --p-suc: oklch(18% 0.025 145);
+  --p-warning: oklch(82% 0.11 82);
+  --p-wac: oklch(20% 0.03 82);
+  --p-error: oklch(76% 0.135 18);
+  --p-erc: oklch(18% 0.03 18);
+}
+
+/* Crossmath: Warm Charcoal & Coral */
+:root:has([data-game-play="crossmath"]),
+[data-game="crossmath"] {
+  --p-b1: oklch(22.5% 0.01 58);
+  --p-b2: oklch(17% 0.008 58);
+  --p-b3: oklch(31% 0.014 58);
+  --p-bc: oklch(94% 0.01 70);
+  --p-primary: oklch(73% 0.145 38);
+  --p-pc: oklch(17% 0.03 35);
+  --p-success: oklch(73% 0.135 148);
+  --p-suc: oklch(16% 0.03 148);
+  --p-warning: oklch(81% 0.135 86);
+  --p-wac: oklch(18% 0.03 86);
+  --p-error: oklch(69% 0.175 18);
+  --p-erc: oklch(16% 0.03 18);
+}
+
+/* No-Touch 1-9: Obsidian & Violet */
+:root:has([data-game-play="no_touch"]),
+[data-game="no_touch"] {
+  --p-b1: oklch(21.5% 0.022 292);
+  --p-b2: oklch(16% 0.018 292);
+  --p-b3: oklch(30% 0.03 292);
+  --p-bc: oklch(94% 0.01 292);
+  --p-primary: oklch(75% 0.145 300);
+  --p-pc: oklch(16% 0.035 296);
+  --p-success: oklch(73% 0.14 154);
+  --p-suc: oklch(16% 0.03 154);
+  --p-warning: oklch(80% 0.13 80);
+  --p-wac: oklch(18% 0.03 80);
+  --p-error: oklch(71% 0.165 20);
+  --p-erc: oklch(16% 0.03 20);
+}
+
+/* Equation Search: Carbon & Teal */
+:root:has([data-game-play="equation_search"]),
+[data-game="equation_search"] {
+  --p-b1: oklch(21.5% 0.008 215);
+  --p-b2: oklch(16% 0.006 215);
+  --p-b3: oklch(29.5% 0.012 215);
+  --p-bc: oklch(94% 0.006 210);
+  --p-primary: oklch(76% 0.125 186);
+  --p-pc: oklch(16% 0.03 186);
+  --p-success: oklch(73% 0.15 142);
+  --p-suc: oklch(16% 0.03 142);
+  --p-warning: oklch(79% 0.13 78);
+  --p-wac: oklch(18% 0.03 78);
+  --p-error: oklch(71% 0.16 22);
+  --p-erc: oklch(16% 0.03 22);
+}
+
+/* Digits: Deep Pine & Emerald */
+:root:has([data-game-play="digits"]),
+[data-game="digits"] {
+  --p-b1: oklch(21.5% 0.014 156);
+  --p-b2: oklch(16% 0.011 156);
+  --p-b3: oklch(30% 0.02 156);
+  --p-bc: oklch(94% 0.006 156);
+  --p-primary: oklch(76% 0.135 156);
+  --p-pc: oklch(16% 0.03 156);
+  --p-success: oklch(74% 0.145 145);
+  --p-suc: oklch(16% 0.03 145);
+  --p-warning: oklch(80% 0.13 80);
+  --p-wac: oklch(18% 0.03 80);
+  --p-error: oklch(71% 0.16 22);
+  --p-erc: oklch(16% 0.03 22);
+}
+
+/* Make 1: Espresso & Amber */
+:root:has([data-game-play="make_1"]),
+[data-game="make_1"] {
+  --p-b1: oklch(22% 0.012 75);
+  --p-b2: oklch(16.5% 0.01 75);
+  --p-b3: oklch(30.5% 0.018 75);
+  --p-bc: oklch(94% 0.008 82);
+  --p-primary: oklch(80% 0.135 82);
+  --p-pc: oklch(17% 0.03 75);
+  --p-success: oklch(73% 0.14 150);
+  --p-suc: oklch(16% 0.03 150);
+  --p-warning: oklch(82% 0.12 95);
+  --p-wac: oklch(18% 0.03 95);
+  --p-error: oklch(70% 0.165 20);
+  --p-erc: oklch(16% 0.03 20);
+}
+
+:root[data-theme="dark"]:has([data-game-play]) {
+  --color-base-100: var(--p-b1);
+  --color-base-200: var(--p-b2);
+  --color-base-300: var(--p-b3);
+  --color-base-content: var(--p-bc);
+  --color-neutral: var(--p-b3);
+  --color-neutral-content: var(--p-bc);
+  --color-primary: var(--p-primary);
+  --color-primary-content: var(--p-pc);
+  --color-success: var(--p-success);
+  --color-success-content: var(--p-suc);
+  --color-warning: var(--p-warning);
+  --color-warning-content: var(--p-wac);
+  --color-error: var(--p-error);
+  --color-error-content: var(--p-erc);
+}
+
+:root[data-theme="dark"] [data-game] {
+  --color-primary: var(--p-primary);
+  --color-primary-content: var(--p-pc);
+  --color-focus: var(--p-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]):has([data-game-play]) {
+    --color-base-100: var(--p-b1);
+    --color-base-200: var(--p-b2);
+    --color-base-300: var(--p-b3);
+    --color-base-content: var(--p-bc);
+    --color-neutral: var(--p-b3);
+    --color-neutral-content: var(--p-bc);
+    --color-primary: var(--p-primary);
+    --color-primary-content: var(--p-pc);
+    --color-success: var(--p-success);
+    --color-success-content: var(--p-suc);
+    --color-warning: var(--p-warning);
+    --color-warning-content: var(--p-wac);
+    --color-error: var(--p-error);
+    --color-error-content: var(--p-erc);
+  }
+
+  :root:not([data-theme]) [data-game] {
+    --color-primary: var(--p-primary);
+    --color-primary-content: var(--p-pc);
+    --color-focus: var(--p-primary);
+  }
+}

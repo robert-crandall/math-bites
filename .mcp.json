@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "math-bites": { "command": "math-bites-mcp", "args": ["serve"] }
+  }
+}
