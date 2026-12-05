@@ -2,11 +2,58 @@
 
 # Math Bites
 
-Phone-first installable math puzzle PWA built on [`rust-home-server`](https://github.com/robert-crandall/rust-home-server) (**Rust 2024 + Axum + SQLx Postgres + `rmcp` MCP + Solid 2.0 + DaisyUI 5**). Designed as a quick, zero-friction replacement for mindless phone scrolling.
+Math Bites is a phone-first math puzzle PWA I built as a quick replacement for mindless phone scrolling, and mostly as a fun project to play around with tech I wanted to try out.
 
-## Games Included
+It's built on [my Rust + Solid 2.0 homelab template](https://github.com/robert-crandall/rust-home-server), and the fun parts for me have been wiring it up behind **Cloudflare Access** (including Service Tokens for an MCP client), using **LLMs to generate puzzles ahead of time** while Rust verifies the math, and seeing how clean a single-binary self-hosted PWA can feel on a phone.
 
-All 8 games use pre-generated puzzles stored in PostgreSQL and verified deterministically by Rust on ingest (never generated on the fly):
+## The Games
+
+There are 8 games right now. Everything runs on pre-generated puzzles stored in PostgreSQL and checked deterministically by Rust on ingest, never generated on the fly. A fresh instance automatically loads **48 curated, Rust-verified seed puzzles** (2 per game and difficulty) on startup.
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/home.png" width="220" alt="Math Bites home screen"><br>
+      <sub><b>Quick Play Home</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/nerdle.png" width="220" alt="Nerdle game board"><br>
+      <sub><b>Nerdle</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/crossmath.png" width="220" alt="Crossmath game board"><br>
+      <sub><b>Crossmath</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/no-touch.png" width="220" alt="No-Touch 1-9 game board"><br>
+      <sub><b>No-Touch 1-9</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/equation-search.png" width="220" alt="Equation Search game board"><br>
+      <sub><b>Equation Search</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/kenken.png" width="220" alt="KenKen game board"><br>
+      <sub><b>KenKen</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/mini-sudoku.png" width="220" alt="Mini Sudoku game board"><br>
+      <sub><b>Mini Sudoku</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/digits.png" width="220" alt="Digits game board"><br>
+      <sub><b>Digits</b></sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/make-1.png" width="220" alt="Make 1 game board"><br>
+      <sub><b>Make 1</b></sub>
+    </td>
+  </tr>
+</table>
 
 - **Nerdle** - Guess a hidden 6-8 character ASCII math equation with two-pass green/yellow/gray feedback.
 - **Crossmath** - Intersecting horizontal and vertical equations filled from a numeric tile bank (standard precedence: `*` and `/` before `+` and `-`).
@@ -14,31 +61,44 @@ All 8 games use pre-generated puzzles stored in PostgreSQL and verified determin
 - **Equation Search** - Find hidden valid equations in 8 directions (drag or two-tap start -> end) matching the target results.
 - **KenKen (Calcudoku)** - `N×N` Latin square (`1..N` once per row and column) with outlined `+`, `-`, `×`, `÷`, and fixed cages.
 - **Mini Sudoku** - Quick 4×4 (`2×2` boxes) and 6×6 (`2×3` boxes) rounds.
-- **Digits** - NYTimes-style number combiner: merge any subset of 6 numbers step by step with `+`, `-`, `*`, and `/` (positive whole numbers, exact division only) to reach the exact target, with one-tap step undo.
-- **Make 1** - Family game: build an expression using every starting number (`1-10`; 4 numbers on easy/medium, 5 on hard) once to equal `1` using `+`, `-`, `*`, `/`, `( )`, integer exponents (`^`), exact rational square roots (`√`), and factorials (`!`).
+- **Digits** - NYTimes-style number combiner: merge any subset of 6 numbers step by step with `+`, `-`, `*`, and `/` (positive whole numbers, exact division only) to hit the target, with one-tap step undo.
+- **Make 1** - Family game: build an expression using every starting number (`1-10`, 4 numbers on easy/medium and 5 on hard) once to equal `1` using `+`, `-`, `*`, `/`, `( )`, integer exponents (`^`), exact rational square roots (`√`), and factorials (`!`).
 
-Ships with **48 curated, Rust-verified seed puzzles** (2 per game × difficulty) idempotently loaded on startup.
+## Having LLMs Generate Puzzles via MCP
 
-## Topping Up Puzzles Ahead of Time via MCP
+This was one of the main experiments I wanted to try. LLMs are fun for dreaming up puzzle ideas and titles, and pretty unreliable at guaranteeing a puzzle actually has a unique valid solution.
 
-`math-bites-mcp` exposes tools so an LLM or scheduled agent can author and batch-upload new puzzles ahead of time while Rust enforces mathematical validity and unique solutions:
+So I split the job in two. `math-bites-mcp` (a local `stdio` MCP server built with `rmcp`) lets an LLM or scheduled agent check what's running low and batch-upload new puzzles ahead of time, while Rust deterministically validates every submission before it hits Postgres. If a puzzle breaks a rule or fails a uniqueness check (for games that require a unique solution, like Crossmath, No-Touch 1-9, KenKen, and Mini Sudoku), `create_puzzles` returns detailed per-item errors (including alternate-solution diffs) so the model can fix its work and retry.
 
-- `puzzle_inventory` - Inspect unsolved counts per game and difficulty plus user streaks.
-- `puzzle_schemas` - Fetch exact verifier rules and live verified JSON examples for any game type.
-- `create_puzzles` - Submit 1-50 puzzles (or `dryRun: true` to validate only); invalid items return detailed per-item errors (including alternate-solution diffs on uniqueness failures) so the LLM can fix and retry.
+The MCP tools exposed are:
+
+- `whoami` - Verify connectivity and return the signed-in user.
+- `puzzle_inventory` - Check unsolved counts per game and difficulty plus user streaks.
+- `puzzle_schemas` - Pull exact verifier rules and live verified JSON examples for any game type.
+- `create_puzzles` - Submit 1-50 puzzles (or pass `dryRun: true` to validate without saving).
 - `list_puzzles` - Browse puzzles in the bank (solutions omitted).
 - `set_puzzle_lifecycle` - Archive, activate, soft-delete, or restore puzzles.
 
+## Playing with Cloudflare Access (and Other Auth Modes)
+
+Another piece I wanted to experiment with here was putting a self-hosted app behind **Cloudflare Access**, including letting a local MCP server talk through it cleanly.
+
+- **Cloudflare Access (`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`)**: Set both (for example `https://your-team.cloudflareaccess.com` and your Access application's AUD tag) and the server validates RS256 Cloudflare Access JWTs from the `Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie. Users are matched or auto-provisioned by email with no local password, and signing out redirects through `/cdn-cgi/access/logout`. To connect `math-bites-mcp` through Cloudflare Access, create a Cloudflare Service Token, add a **Service Auth** policy to the Access app, mint a personal access token in the web UI (**Settings -> AI & API access**, from your profile in the header), and run `math-bites-mcp token --url https://app.example.com --pat --cf-client-id <id>`. That prompts for both secrets without putting them in shell history, checks `/api/auth/me`, and writes `0600` `~/.config/math-bites.json` (you can also pass `MCP_CF_ACCESS_CLIENT_ID` and `MCP_CF_ACCESS_CLIENT_SECRET` via env vars). When `CF_ACCESS_*` is enabled, use `--pat` / `--token` instead of password login.
+- **Forward Auth for a LAN reverse proxy (`FORWARD_AUTH_SECRET`)**: Set a secret (`>= 32` printable ASCII characters, no spaces, mutually exclusive with `CF_ACCESS_*`) when running behind something like Caddy + `oauth2-proxy`. The proxy needs to strip client-supplied `X-Forward-Auth-Secret` and `X-Auth-Request-*` headers, enforce an explicit email allowlist, inject `X-Forward-Auth-Secret`, and bypass `forward_auth` for `Authorization: Bearer pat_*` requests while keeping `/api/auth/reauth` protected so `math-bites-mcp` can still use Bearer PATs (`math-bites-mcp token --url https://app.example.com --pat`). Users are matched or auto-provisioned by `lower(email)` on the same path as Cloudflare Access so `users.id` stays portable if you switch modes. For sign-out (`/oauth2/sign_out?rd=...`) to land back on the sign-in chooser without auto-signing right back into Google, run `oauth2-proxy` with `--whitelist-domain` covering your app domain and `--skip-provider-button=false`.
+- **Local password auth & registration (`ALLOW_OPEN_REGISTRATION`)**: Unless Forward Auth is enabled, local email/password accounts stay available (including with Cloudflare Access on, for requests without an Access JWT like hitting port `8080` directly on the LAN, though plain HTTP needs `APP_ENV` unset as noted under **TLS vs. trusted-LAN HTTP** below). By default (`ALLOW_OPEN_REGISTRATION=false`), only the first account can register to bootstrap a new instance. Set `ALLOW_OPEN_REGISTRATION=true` if you want additional people to register their own accounts.
+
 ## Tech Stack
 
-- **Backend**: Rust 2024 (`1.95+`), Axum `0.8`, SQLx `0.8` (PostgreSQL `18`), `utoipa` OpenAPI `3.1`, Argon2id cookie sessions + `pat_` personal access tokens, `rust-embed` single-binary SPA serving.
-- **Frontend**: Solid `2.0`, Tailwind CSS `4` + DaisyUI `5`, Vite `8`, Vitest `5`, Bun `1.3`, `openapi-fetch` + `openapi-typescript`, static installable PWA (`manifest.webmanifest` + 192/512 PNG icons; intentionally no service worker or offline caching, and installable over HTTPS or `localhost`).
+Part of the point was playing with a stack I enjoy working in:
+
+- **Backend**: Rust 2024 (`1.95+`), Axum `0.8`, SQLx `0.8` (PostgreSQL `18`), `utoipa` OpenAPI `3.1`, Argon2id cookie sessions + `pat_` personal access tokens, and `rust-embed` so the whole app ships as one binary.
+- **Frontend**: Solid `2.0`, Tailwind CSS `4` + DaisyUI `5`, Vite `8`, Vitest `5`, Bun `1.3`, `openapi-fetch` + `openapi-typescript`, and a static installable PWA (`manifest.webmanifest` + 192/512 PNG icons, intentionally no service worker or offline cache, installable over HTTPS or `localhost`).
 - **MCP Server**: `math-bites-mcp` (`rmcp` over local `stdio`), reading credentials from `~/.config/math-bites.json` or `MCP_APP_URL` / `MCP_APP_TOKEN`.
-- **Deployment**: Nonroot distroless container (`ghcr.io/robert-crandall/math-bites:main`) with built-in healthcheck and Watchtower webhook promotion.
+- **Deployment**: Nonroot distroless container (`ghcr.io/robert-crandall/math-bites:main`) with a built-in healthcheck and Watchtower webhook promotion.
 
 ## Local Development
 
-Prerequisites: Rust `1.95+`, Bun `1.3+`, Python `3` (stdlib only, for `make init` / `make icons`), and PostgreSQL `18+`.
+Prerequisites: Rust `1.95+`, Bun `1.3+`, Python `3` (stdlib only, for `make icons`), and PostgreSQL `18+`.
 
 ```bash
 # 1. Install frontend packages, initialize .env, and build web/build once
@@ -52,12 +112,11 @@ Vite serves on `http://localhost:5173` and proxies `/api` and `/healthz` to the 
 
 ### Useful Make Targets
 
-- `make init MODULE=github.com/you/my-app NAME="My App" ICON=path/to/icon.png` - rename the template and install your app's PWA icons.
-- `make icons ICON=path/to/icon.png` - regenerate `web/public/icon-192.png` and `web/public/icon-512.png` from a square PNG (`>= 512x512`).
 - `make spec` - regenerate `docs/openapi.json` and `web/src/lib/api/schema.d.ts` from Rust route definitions.
 - `make check` - run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `tsc --noEmit`.
 - `make test` - run Rust tests (`TEST_DATABASE_URL` enables Postgres integration tests) and frontend Vitest tests.
 - `make build` - produce the standalone release binary at `bin/math-bites`.
+- `make icons ICON=path/to/icon.png` - regenerate `web/public/icon-192.png` and `web/public/icon-512.png` from a square PNG (`>= 512x512`).
 
 ## Local MCP Server (`math-bites-mcp`)
 
@@ -106,10 +165,7 @@ volumes:
   pgdata:
 ```
 
-- **TLS vs. trusted-LAN HTTP**: `APP_ENV=production` marks the `math_bites_session` cookie `Secure`, so browsers (and `math-bites-mcp token` against an `http://` URL) drop it over plain HTTP. Put TLS termination in front of the container in production (preserving the incoming `Host` header, e.g., `proxy_set_header Host $host` in `nginx`, so same-origin CSRF checks match `Origin`), or leave `APP_ENV` unset when accessing `http://<homelab-ip>:8080` directly on a trusted home network.
-- **Registration policy**: By default (`ALLOW_OPEN_REGISTRATION=false`), only the first account can register to bootstrap a new instance. Set `ALLOW_OPEN_REGISTRATION=true` when building a multi-user app where additional users register their own accounts.
-- **Cloudflare Access**: Set both `CF_ACCESS_TEAM_DOMAIN` (e.g. `https://your-team.cloudflareaccess.com`) and `CF_ACCESS_AUD` (your Access application's AUD tag) to accept RS256 Cloudflare Access JWTs (`Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie). Authenticated users are matched or auto-provisioned by email without a local password, and signing out redirects through `/cdn-cgi/access/logout`. To connect `math-bites-mcp` through Cloudflare Access, create a Cloudflare Service Token, add a **Service Auth** policy to the Access application, mint a personal access token in the web UI (**Settings -> AI & API access**, opened by clicking your profile in the header), and configure the client with `math-bites-mcp token --url https://app.example.com --pat --cf-client-id <id>` (prompts securely for both secrets without putting them in shell history, validates against `/api/auth/me`, and writes `0600` `~/.config/math-bites.json`). When `CF_ACCESS_*` is enabled on the server, use `--pat` / `--token` rather than password login. You can also supply `MCP_CF_ACCESS_CLIENT_ID` and `MCP_CF_ACCESS_CLIENT_SECRET` via environment variables.
-- **Forward Auth (LAN reverse proxy)**: Set `FORWARD_AUTH_SECRET` (>= 32 printable ASCII characters without spaces, mutually exclusive with `CF_ACCESS_*`) when running behind a trusted reverse proxy such as Caddy + `oauth2-proxy`. The proxy must strip client-supplied `X-Forward-Auth-Secret` and `X-Auth-Request-*` headers, enforce an explicit email allowlist (any authenticated email forwarded with the shared secret is matched or auto-provisioned by `lower(email)` using the same path as Cloudflare Access so `users.id` stays portable across exposure modes), inject `X-Forward-Auth-Secret`, and bypass `forward_auth` for `Authorization: Bearer pat_*` requests while keeping `/api/auth/reauth` protected so `math-bites-mcp` continues to authenticate via Bearer PATs (`math-bites-mcp token --url https://app.example.com --pat`). For sign-out (`/oauth2/sign_out?rd=...`) to return users to the sign-in chooser on the same origin without immediately auto-signing back into Google, configure `oauth2-proxy` with `--whitelist-domain` covering the app domain and `--skip-provider-button=false`.
+- **TLS vs. trusted-LAN HTTP**: `APP_ENV=production` marks the `math_bites_session` cookie `Secure`, so browsers (and `math-bites-mcp token` against an `http://` URL) drop it over plain HTTP. Put TLS termination in front of the container in production (preserving the incoming `Host` header, like `proxy_set_header Host $host` in `nginx`, so same-origin CSRF checks match `Origin`), or leave `APP_ENV` unset when hitting `http://<homelab-ip>:8080` directly on a trusted home network.
 - **Shared household profiles (names & avatars)**: Mount a shared read-only directory containing `users.yaml` (for example `./household:/etc/household:ro`, so atomic editor saves still hot-reload) into each app container and set `HOUSEHOLD_USERS_FILE=/etc/household/users.yaml`. Avatars are base64-encoded raster images (`png`, `jpg`, `webp`, `gif`, `avif`), either as a `data:image/...;base64,...` URI or raw base64:
 
 ```yaml
