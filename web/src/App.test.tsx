@@ -688,6 +688,7 @@ describe("Math Bites SPA foundation", () => {
 
   it("shows Cloudflare Access login link when enabled and redirects to logoutUrl on sign-out", async () => {
     cloudflareAccessEnabled = true;
+    registrationOpen = false;
 
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -698,6 +699,7 @@ describe("Math Bites SPA foundation", () => {
         'a[href="/cdn-cgi/access/login"]',
       ) as HTMLAnchorElement | null;
       expect(link?.textContent).toBe("Sign in with Cloudflare Access");
+      expect(host.querySelector("form")).toBeNull();
     });
 
     dispose();

@@ -85,7 +85,7 @@ Another piece I wanted to experiment with here was putting a self-hosted app beh
 
 - **Cloudflare Access (`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`)**: Set both (for example `https://your-team.cloudflareaccess.com` and your Access application's AUD tag) and the server validates RS256 Cloudflare Access JWTs from the `Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie. Users are matched or auto-provisioned by email with no local password, and signing out redirects through `/cdn-cgi/access/logout`. To connect `math-bites-mcp` through Cloudflare Access, create a Cloudflare Service Token, add a **Service Auth** policy to the Access app, mint a personal access token in the web UI (**Settings -> AI & API access**, from your profile in the header), and run `math-bites-mcp token --url https://app.example.com --pat --cf-client-id <id>`. That prompts for both secrets without putting them in shell history, checks `/api/auth/me`, and writes `0600` `~/.config/math-bites.json` (you can also pass `MCP_CF_ACCESS_CLIENT_ID` and `MCP_CF_ACCESS_CLIENT_SECRET` via env vars). When `CF_ACCESS_*` is enabled, use `--pat` / `--token` instead of password login.
 - **Forward Auth for a LAN reverse proxy (`FORWARD_AUTH_SECRET`)**: Set a secret (`>= 32` printable ASCII characters, no spaces, mutually exclusive with `CF_ACCESS_*`) when running behind something like Caddy + `oauth2-proxy`. The proxy needs to strip client-supplied `X-Forward-Auth-Secret` and `X-Auth-Request-*` headers, enforce an explicit email allowlist, inject `X-Forward-Auth-Secret`, and bypass `forward_auth` for `Authorization: Bearer pat_*` requests while keeping `/api/auth/reauth` protected so `math-bites-mcp` can still use Bearer PATs (`math-bites-mcp token --url https://app.example.com --pat`). Users are matched or auto-provisioned by `lower(email)` on the same path as Cloudflare Access so `users.id` stays portable if you switch modes. For sign-out (`/oauth2/sign_out?rd=...`) to land back on the sign-in chooser without auto-signing right back into Google, run `oauth2-proxy` with `--whitelist-domain` covering your app domain and `--skip-provider-button=false`.
-- **Production auth default (`FORWARD_AUTH_SECRET` / `CF_ACCESS_*` / `ALLOW_LOCAL_AUTH`)**: `APP_ENV=production` marks the `math_bites_session` cookie `Secure` and requires either `FORWARD_AUTH_SECRET` (LAN `oauth2-proxy`) or `CF_ACCESS_*` (Cloudflare Access) at startup unless `ALLOW_LOCAL_AUTH=true` is explicitly set. In `APP_ENV=development` (or unset), local email/password auth works out of the box without a proxy.
+- **Production auth default (`FORWARD_AUTH_SECRET` / `CF_ACCESS_*` / `ALLOW_LOCAL_AUTH`)**: `APP_ENV=production` marks the `math_bites_session` cookie `Secure` and requires either `FORWARD_AUTH_SECRET` (LAN `oauth2-proxy`) or `CF_ACCESS_*` (Cloudflare Access) at startup unless `ALLOW_LOCAL_AUTH=true` is explicitly set. In `APP_ENV=development` (or unset) or when `ALLOW_LOCAL_AUTH=true`, local email/password login and registration are both open without a proxy.
 
 ## Tech Stack
 
@@ -141,9 +141,10 @@ services:
     environment:
       DATABASE_URL: postgres://math_bites:${POSTGRES_PASSWORD}@db:5432/math_bites?sslmode=disable
       ADDR: ":8080"
-      # Put HTTPS termination in front when setting APP_ENV=production;
-      # leave APP_ENV unset when serving plain HTTP on a trusted LAN.
+      # Put HTTPS termination in front when setting APP_ENV=production.
+      # Production requires FORWARD_AUTH_SECRET or CF_ACCESS_* unless ALLOW_LOCAL_AUTH=true.
       APP_ENV: production
+      FORWARD_AUTH_SECRET: ${FORWARD_AUTH_SECRET:?}
     depends_on:
       db:
         condition: service_healthy
