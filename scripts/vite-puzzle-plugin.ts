@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
 import { isGameType, type GameType } from "../src/puzzles/types.ts";
-import { loadCatalogIndex, loadVerifiedGameFile, resolvePuzzlesDir } from "./puzzle-corpus.ts";
+import { loadCatalogIndex, loadGameFile, resolvePuzzlesDir } from "./puzzle-corpus.ts";
 
 const INDEX_VIRTUAL_ID = "virtual:puzzle-index";
 const RESOLVED_INDEX_ID = "\0virtual:puzzle-index";
@@ -30,7 +30,7 @@ export function puzzleCorpusPlugin(puzzlesDir: string = resolvePuzzlesDir()): Pl
       }
       if (id.startsWith(RESOLVED_GAME_PREFIX)) {
         const gameType = id.slice(RESOLVED_GAME_PREFIX.length) as GameType;
-        const puzzles = loadVerifiedGameFile(normalizedDir, gameType);
+        const puzzles = loadGameFile(normalizedDir, gameType);
         return `export const PUZZLES = ${JSON.stringify(puzzles)};\n`;
       }
       return null;

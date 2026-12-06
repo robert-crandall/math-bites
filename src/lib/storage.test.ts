@@ -283,18 +283,66 @@ describe("LocalProgressStore", () => {
     ).toThrow(PlayError);
   });
 
-  it("falls back to memory-only mode when storage throws", () => {
-    const broken = makeFakeStorage(true);
-    const store = createProgressStore(broken);
-    expect(store.isMemoryOnly()).toBe(false);
+  it("falls back to memory-only mode on QuotaExceededError while preserving previously saved progress, and rejects stale expectedRev", () => {
+    let failWrites = false;
+    const data = new Map<string, string>();
+    const flakyStorage: StorageLike = {
+      get length() {
+        return data.size;
+      },
+      key(index: number) {
+        return Array.from(data.keys())[index] ?? null;
+      },
+      getItem(key: string) {
+        return data.get(key) ?? null;
+      },
+      setItem(key: string, value: string) {
+        if (failWrites) throw new Error("QuotaExceededError");
+        data.set(key, value);
+      },
+      removeItem(key: string) {
+        data.delete(key);
+      },
+    };
+    const store = createProgressStore(flakyStorage);
 
-    const { session } = store.applyAction(
+    // First save succeeds to backing storage.
+    store.applyAction(
       NERDLE_PUZZLE,
       { action: "submit_guess", guess: "9+8=17", guessIndex: 0 },
       "2026-03-08",
     );
+    expect(store.isMemoryOnly()).toBe(false);
+
+    // Later QuotaExceededError switches to memory-only WITHOUT losing NERDLE_PUZZLE's saved solve.
+    failWrites = true;
+    const { rev } = store.applyAction(
+      SUDOKU_PUZZLE,
+      {
+        action: "save_state",
+        stateData: {
+          grid: [
+            [1, 2, null, 4],
+            [null, 4, 1, null],
+            [null, 1, null, 3],
+            [4, null, 2, null],
+          ],
+        },
+      },
+      "2026-03-08",
+    );
     expect(store.isMemoryOnly()).toBe(true);
-    expect(session.progress.status).toBe("solved");
     expect(store.readRecord(NERDLE_PUZZLE.id)?.status).toBe("solved");
+    expect(store.readRecord(SUDOKU_PUZZLE.id)?.rev).toBe(rev);
+
+    // Passing a stale expectedRev fails with PlayError conflict.
+    expect(() =>
+      store.applyAction(
+        SUDOKU_PUZZLE,
+        { action: "hint" },
+        "2026-03-08",
+        rev - 1,
+      ),
+    ).toThrow(PlayError);
   });
 });

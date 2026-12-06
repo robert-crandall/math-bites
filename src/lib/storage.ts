@@ -81,6 +81,7 @@ export interface LocalProgressStore {
     puzzle: LoadedPuzzle,
     action: PlayAction,
     localDate: string,
+    expectedRev?: number,
   ) => { session: PlaySessionResponse; rev: number };
   undoReset: (
     puzzle: LoadedPuzzle,
@@ -238,7 +239,21 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
     try {
       activeStorage().setItem(key, value);
     } catch {
-      memoryOnly = true;
+      if (!memoryOnly) {
+        try {
+          const source = activeStorage();
+          for (let i = 0; i < source.length; i += 1) {
+            const k = source.key(i);
+            if (k && k.startsWith(PROGRESS_KEY_PREFIX)) {
+              const v = source.getItem(k);
+              if (v !== null) fallback.setItem(k, v);
+            }
+          }
+        } catch {
+          // Backing storage is unreadable too; continue with an empty in-memory store.
+        }
+        memoryOnly = true;
+      }
       fallback.setItem(key, value);
     }
   }
@@ -426,6 +441,7 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
       progress: {
         status,
         hasStarted: rec !== null,
+        rev: rec?.rev ?? 0,
         stateData: safeStateForPuzzle(puzzle, rec),
         hintsUsed: rec?.hintsUsed ?? 0,
         checksUsed: rec?.checksUsed ?? 0,
@@ -448,10 +464,14 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
     puzzle: LoadedPuzzle,
     action: PlayAction,
     localDate: string,
+    expectedRev?: number,
   ): { session: PlaySessionResponse; rev: number } {
     const existing = readRecord(puzzle.id);
     if (existing && isTerminalStatus(existing.status)) {
       throw PlayError.conflict("puzzle is already complete");
+    }
+    if (expectedRev !== undefined && (existing?.rev ?? 0) !== expectedRev) {
+      throw PlayError.conflict("Progress updated in another tab");
     }
 
     const currentState = safeStateForPuzzle(puzzle, existing);

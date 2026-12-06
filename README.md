@@ -68,7 +68,7 @@ There are 8 games right now. Puzzles live as checked-in per-game JSON files unde
 
 Puzzles are checked into `puzzles/<game_type>.json` without manual IDs. Each entry has `{ difficulty, title?, authorNote?, tags?, puzzleData, solutionData }`.
 
-At build time and during validation, deterministic SHA-256 fingerprints are derived from each puzzle's canonical math content so reordering entries or editing titles/tags preserves `localStorage` progress.
+At build time and during validation, deterministic 16-character SHA-256 IDs are derived from each puzzle's canonical math content so reordering entries or editing titles/tags preserves `localStorage` progress (editing a puzzle's math content gives it a new ID and resets saved progress for that puzzle).
 
 The same TypeScript verifiers and uniqueness solvers in `src/puzzles/` power both gameplay in the browser and the validator CLI:
 
@@ -86,7 +86,7 @@ bun run validate --json puzzles/kenken.json
 bun run setup-hooks
 ```
 
-GitHub Actions runs `bun run check`, `bun run test`, `bun run validate --all`, and `bun run build` on every PR and push to `main`, and deploys `build/` to GitHub Pages on `main`.
+GitHub Actions runs `bun run check`, `bun run test`, `bun run validate --all`, and `bun run build` on every PR and push to `main`, and deploys `build/` to GitHub Pages on `main` (set **Settings -> Pages -> Source** to **GitHub Actions** once on the repository).
 
 ## Local Development
 

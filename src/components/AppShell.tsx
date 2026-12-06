@@ -51,6 +51,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
   const [launching, setLaunching] = createSignal(false);
   const [activePuzzle, setActivePuzzle] = createSignal<LoadedPuzzle | null>(null);
   const [activeSession, setActiveSession] = createSignal<PlaySessionResponse | null>(null);
+  const [externalSyncGen, setExternalSyncGen] = createSignal(0);
   let launchGeneration = 0;
 
   function syncStorageWarning() {
@@ -92,6 +93,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
         (e.key === null || e.key === `${PROGRESS_KEY_PREFIX}${current.id}`)
       ) {
         setActiveSession(props.store.buildSession(current));
+        setExternalSyncGen((n) => n + 1);
       }
     };
 
@@ -222,6 +224,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
           puzzle={activePuzzle()!}
           session={activeSession()!}
           store={props.store}
+          externalSyncGen={externalSyncGen()}
           loadingNext={launching()}
           onUpdateSession={handleSessionUpdate}
           onPlayNext={(excludeId) => void launchNext(undefined, excludeId)}

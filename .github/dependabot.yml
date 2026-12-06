@@ -22,7 +22,7 @@ updates:
         versions: [">=27.0.0"]
       # TypeScript 7 (tsgo native preview) is not yet supported by vite-plugin-solid
       - dependency-name: "typescript"
-        versions: [">=6.0.0"]
+        versions: [">=7.0.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

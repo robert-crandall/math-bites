@@ -31,8 +31,10 @@
     syncThemeColor();
   }
 
+  const THEME_KEY = "mathBites.theme";
+
   try {
-    const saved = localStorage.getItem("theme");
+    const saved = localStorage.getItem(THEME_KEY);
     if (saved && choices.some((choice) => choice.value === saved)) {
       preference = saved;
     }
@@ -52,9 +54,9 @@
       apply();
       try {
         if (value === "system") {
-          localStorage.removeItem("theme");
+          localStorage.removeItem(THEME_KEY);
         } else {
-          localStorage.setItem("theme", value);
+          localStorage.setItem(THEME_KEY, value);
         }
       } catch {
         // Theme still applies for the current document lifetime.

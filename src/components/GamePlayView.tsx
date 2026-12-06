@@ -26,6 +26,7 @@ import type {
 } from "../lib/games";
 import { formatEquationDisplay, gameMeta, localDateISO } from "../lib/games";
 import type { LocalProgressStore } from "../lib/storage";
+import { PlayError } from "../puzzles";
 import { CrossmathBoard } from "./boards/CrossmathBoard";
 import { DigitsBoard } from "./boards/DigitsBoard";
 import { EquationSearchBoard } from "./boards/EquationSearchBoard";
@@ -40,6 +41,7 @@ export function GamePlayView(props: {
   puzzle: LoadedPuzzle;
   session: PlaySessionResponse;
   store: LocalProgressStore;
+  externalSyncGen?: number;
   loadingNext: boolean;
   onUpdateSession: (next: PlaySessionResponse) => void;
   onPlayNext: (excludeId: string) => void;
@@ -54,7 +56,7 @@ export function GamePlayView(props: {
   let poppedByHistory = false;
   let disposed = false;
   let resetUndoToastId: number | null = null;
-  let lastPuzzleId: string | null = null;
+  let lastPuzzleKey: string | null = null;
 
   function dismissResetUndoToast() {
     if (resetUndoToastId !== null) {
@@ -64,12 +66,12 @@ export function GamePlayView(props: {
     }
   }
 
-  // Reset per-puzzle transient banners ONLY when the active puzzle ID actually changes.
+  // Reset per-puzzle transient banners when switching puzzles or receiving an external cross-tab sync.
   createEffect(
-    () => props.session.puzzle.id,
-    (puzzleId) => {
-      if (puzzleId === lastPuzzleId) return;
-      lastPuzzleId = puzzleId;
+    () => `${props.session.puzzle.id}:${props.externalSyncGen ?? 0}`,
+    (puzzleKey) => {
+      if (puzzleKey === lastPuzzleKey) return;
+      lastPuzzleKey = puzzleKey;
       dismissResetUndoToast();
       setHintNote(null);
       setWrongCells(new Set<string>());
@@ -114,10 +116,23 @@ export function GamePlayView(props: {
   function runAction(action: PlayAction): { session: PlaySessionResponse; rev: number } | null {
     setActionError(null);
     try {
-      const res = props.store.applyAction(props.puzzle, action, localDateISO());
+      const res = props.store.applyAction(
+        props.puzzle,
+        action,
+        localDateISO(),
+        props.session.progress.rev,
+      );
       props.onUpdateSession(res.session);
       return res;
     } catch (err) {
+      if (err instanceof PlayError && err.kind === "conflict") {
+        setWrongCells(new Set<string>());
+        setHintNote(null);
+        setConfirmGiveUp(false);
+        props.onUpdateSession(props.store.buildSession(props.puzzle));
+        toast.showToast("Synced latest progress from another tab");
+        return null;
+      }
       setActionError(err instanceof Error ? err.message : "Could not apply move");
       return null;
     }

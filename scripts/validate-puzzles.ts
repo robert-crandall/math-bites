@@ -24,6 +24,7 @@ function gitStdout(cwd: string, args: string[]): string {
     cwd,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 256 * 1024 * 1024,
   });
 }
 
@@ -31,14 +32,21 @@ function findRepoRoot(cwd: string): string {
   return gitStdout(cwd, ["rev-parse", "--show-toplevel"]).trim();
 }
 
-function checkDuplicates(
-  entries: Array<{ id: string; file: string; gameType: GameType; index: number; title: string | null }>,
-  errors: CorpusError[],
-): void {
-  const seen = new Map<string, { file: string; index: number; title: string | null }>();
+interface DedupeEntry {
+  id: string;
+  dedupeKey: string;
+  file: string;
+  gameType: GameType;
+  index: number;
+  title: string | null;
+}
+
+function checkDuplicates(entries: DedupeEntry[], errors: CorpusError[]): void {
+  const seenByDedupe = new Map<string, { file: string; index: number }>();
+  const seenById = new Map<string, { file: string; index: number }>();
   for (const item of entries) {
-    const prev = seen.get(item.id);
-    if (prev) {
+    const prevDedupe = seenByDedupe.get(item.dedupeKey);
+    if (prevDedupe) {
       errors.push({
         file: item.file,
         gameType: item.gameType,
@@ -46,10 +54,25 @@ function checkDuplicates(
         title: item.title,
         path: "",
         code: "duplicate_fingerprint",
-        message: `duplicate puzzle (same canonical fingerprint ${item.id.slice(0, 12)} as ${prev.file}[${prev.index}])`,
+        message: `duplicate puzzle (same canonical content as ${prevDedupe.file}[${prevDedupe.index}])`,
+      });
+      continue;
+    }
+    seenByDedupe.set(item.dedupeKey, { file: item.file, index: item.index });
+
+    const prevId = seenById.get(item.id);
+    if (prevId) {
+      errors.push({
+        file: item.file,
+        gameType: item.gameType,
+        index: item.index,
+        title: item.title,
+        path: "",
+        code: "duplicate_id",
+        message: `puzzle ID collision (${item.id}) with ${prevId.file}[${prevId.index}]`,
       });
     } else {
-      seen.set(item.id, { file: item.file, index: item.index, title: item.title });
+      seenById.set(item.id, { file: item.file, index: item.index });
     }
   }
 }
@@ -57,6 +80,7 @@ function checkDuplicates(
 export function validateFilesOnDisk(
   puzzlesDir: string,
   targetFiles: string[] | null,
+  cwd: string = process.cwd(),
 ): ValidationReport {
   const start = performance.now();
   const errors: CorpusError[] = [];
@@ -64,7 +88,7 @@ export function validateFilesOnDisk(
   let verifiedPuzzles = 0;
   let totalCorpusPuzzles = 0;
 
-  const targetGameTypes = new Set<GameType>();
+  const targetPathsByGame = new Map<GameType, { filePath: string; fileLabel: string }>();
   if (targetFiles && targetFiles.length > 0) {
     for (const rawPath of targetFiles) {
       const gt = gameTypeFromFilePath(rawPath);
@@ -80,24 +104,37 @@ export function validateFilesOnDisk(
         });
         continue;
       }
-      targetGameTypes.add(gt);
+      const absPath = resolve(cwd, rawPath);
+      const canonicalCorpusPath = resolve(puzzlesDir, `${gt}.json`);
+      // Allow either the canonical corpus file or an explicit existing file path.
+      const resolvedPath = existsSync(absPath)
+        ? absPath
+        : rawPath === `puzzles/${gt}.json` && existsSync(canonicalCorpusPath)
+          ? canonicalCorpusPath
+          : absPath;
+      if (!existsSync(resolvedPath)) {
+        errors.push({
+          file: rawPath,
+          gameType: gt,
+          index: null,
+          title: null,
+          path: "",
+          code: "missing_game_file",
+          message: `puzzle file '${rawPath}' does not exist`,
+        });
+        continue;
+      }
+      targetPathsByGame.set(gt, { filePath: resolvedPath, fileLabel: rawPath });
     }
-  } else {
-    for (const gt of ALL_GAME_TYPES) targetGameTypes.add(gt);
   }
 
-  const allEntriesForDedupe: Array<{
-    id: string;
-    file: string;
-    gameType: GameType;
-    index: number;
-    title: string | null;
-  }> = [];
+  const allEntriesForDedupe: DedupeEntry[] = [];
 
   for (const gameType of ALL_GAME_TYPES) {
-    const filePath = resolve(puzzlesDir, `${gameType}.json`);
-    const fileLabel = `puzzles/${gameType}.json`;
-    const runVerifier = targetGameTypes.has(gameType);
+    const override = targetPathsByGame.get(gameType);
+    const filePath = override ? override.filePath : resolve(puzzlesDir, `${gameType}.json`);
+    const fileLabel = override ? override.fileLabel : `puzzles/${gameType}.json`;
+    const runVerifier = !targetFiles || targetFiles.length === 0 || override !== undefined;
 
     if (!existsSync(filePath)) {
       errors.push({
@@ -118,19 +155,20 @@ export function validateFilesOnDisk(
     const text = readFileSync(filePath, "utf8");
     const parsed = parseGameJson(gameType, fileLabel, text, { runVerifier });
     errors.push(...parsed.errors);
-    totalCorpusPuzzles += parsed.puzzles.length;
+    totalCorpusPuzzles += parsed.entries.length;
     if (runVerifier) {
-      verifiedPuzzles += parsed.puzzles.length;
+      verifiedPuzzles += parsed.entries.length;
     }
-    parsed.puzzles.forEach((p, index) => {
+    for (const item of parsed.entries) {
       allEntriesForDedupe.push({
-        id: p.id,
+        id: item.puzzle.id,
+        dedupeKey: item.dedupeKey,
         file: fileLabel,
         gameType,
-        index,
-        title: p.title,
+        index: item.sourceIndex,
+        title: item.puzzle.title,
       });
-    });
+    }
   }
 
   checkDuplicates(allEntriesForDedupe, errors);
@@ -159,12 +197,12 @@ export function validateStagedIndex(cwd: string): ValidationReport {
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const engineOrValidatorChanged = stagedLines.some(
-    (p) =>
-      p.startsWith("src/puzzles/") ||
-      p === "scripts/puzzle-corpus.ts" ||
-      p === "scripts/validate-puzzles.ts",
-  );
+  const isEngineOrValidatorPath = (p: string) =>
+    p.startsWith("src/puzzles/") ||
+    p === "scripts/puzzle-corpus.ts" ||
+    p === "scripts/validate-puzzles.ts";
+
+  const engineOrValidatorChanged = stagedLines.some(isEngineOrValidatorPath);
 
   const stagedPuzzleFiles = new Set<string>();
   for (const p of stagedLines) {
@@ -185,6 +223,30 @@ export function validateStagedIndex(cwd: string): ValidationReport {
     };
   }
 
+  // Refuse to validate staged blobs with partially-staged engine or validator code.
+  const unstagedCodePaths = gitStdout(repoRoot, [
+    "diff",
+    "--name-only",
+    "--",
+    "src/puzzles",
+    "scripts/puzzle-corpus.ts",
+    "scripts/validate-puzzles.ts",
+  ])
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  for (const unstaged of unstagedCodePaths) {
+    errors.push({
+      file: unstaged,
+      gameType: null,
+      index: null,
+      title: null,
+      path: "",
+      code: "unstaged_validator_changes",
+      message: `unstaged edits in '${unstaged}' would make staged validation diverge from the committed code; stage or stash them first`,
+    });
+  }
+
   // Enumerate all paths currently present in the git index under puzzles/.
   const indexPaths = new Set<string>(
     gitStdout(repoRoot, ["ls-files", "--", "puzzles"])
@@ -193,11 +255,11 @@ export function validateStagedIndex(cwd: string): ValidationReport {
       .filter(Boolean),
   );
 
-  // Flag any unknown files staged under puzzles/.
+  // Flag any unknown or nested files staged under puzzles/.
   for (const staged of stagedPuzzleFiles) {
     if (!indexPaths.has(staged)) continue;
     const gt = gameTypeFromFilePath(staged);
-    if (!gt) {
+    if (!gt || staged !== `puzzles/${gt}.json`) {
       errors.push({
         file: staged,
         gameType: null,
@@ -205,18 +267,12 @@ export function validateStagedIndex(cwd: string): ValidationReport {
         title: null,
         path: "",
         code: "unknown_game_file",
-        message: `staged file '${staged}' does not match a known game type (${ALL_GAME_TYPES.join(", ")})`,
+        message: `staged file '${staged}' must be puzzles/<game>.json (${ALL_GAME_TYPES.join(", ")})`,
       });
     }
   }
 
-  const allEntriesForDedupe: Array<{
-    id: string;
-    file: string;
-    gameType: GameType;
-    index: number;
-    title: string | null;
-  }> = [];
+  const allEntriesForDedupe: DedupeEntry[] = [];
 
   for (const gameType of ALL_GAME_TYPES) {
     const fileLabel = `puzzles/${gameType}.json`;
@@ -241,19 +297,20 @@ export function validateStagedIndex(cwd: string): ValidationReport {
     const blob = gitStdout(repoRoot, ["show", `:${fileLabel}`]);
     const parsed = parseGameJson(gameType, fileLabel, blob, { runVerifier });
     errors.push(...parsed.errors);
-    totalCorpusPuzzles += parsed.puzzles.length;
+    totalCorpusPuzzles += parsed.entries.length;
     if (runVerifier) {
-      verifiedPuzzles += parsed.puzzles.length;
+      verifiedPuzzles += parsed.entries.length;
     }
-    parsed.puzzles.forEach((p, index) => {
+    for (const item of parsed.entries) {
       allEntriesForDedupe.push({
-        id: p.id,
+        id: item.puzzle.id,
+        dedupeKey: item.dedupeKey,
         file: fileLabel,
         gameType,
-        index,
-        title: p.title,
+        index: item.sourceIndex,
+        title: item.puzzle.title,
       });
-    });
+    }
   }
 
   checkDuplicates(allEntriesForDedupe, errors);
@@ -310,7 +367,7 @@ export function runCli(argv: string[], cwd: string = process.cwd()): number {
 
   const report = staged
     ? validateStagedIndex(cwd)
-    : validateFilesOnDisk(resolvePuzzlesDir(), files.length > 0 ? files : null);
+    : validateFilesOnDisk(resolvePuzzlesDir(), files.length > 0 ? files : null, cwd);
 
   if (jsonOut) {
     console.log(JSON.stringify(report, null, 2));

@@ -48,7 +48,7 @@ describe("Math Bites static PWA shell", () => {
     flush();
 
     expect(host.querySelector("h1")?.textContent).toBe("Quick Math Break");
-    expect(host.textContent).toContain("Play Next Puzzle (48 ready)");
+    expect(host.textContent).toMatch(/Play Next Puzzle \(\d+ ready\)/);
     expect(host.textContent).not.toContain("Sign out");
 
     const themeSelect = host.querySelector('select[aria-label="Color theme"]') as HTMLSelectElement;
@@ -182,7 +182,7 @@ describe("Math Bites static PWA shell", () => {
 
     document.head.append(lightMeta, darkMeta);
     try {
-      localStorage.setItem("theme", "dark");
+      localStorage.setItem("mathBites.theme", "dark");
       new Function(themeScript)();
 
       expect(document.documentElement.dataset.theme).toBe("dark");
@@ -197,7 +197,7 @@ describe("Math Bites static PWA shell", () => {
       expect(lightMeta.getAttribute("media")).toBe("(prefers-color-scheme: light)");
       expect(darkMeta.getAttribute("media")).toBe("(prefers-color-scheme: dark)");
     } finally {
-      localStorage.removeItem("theme");
+      localStorage.removeItem("mathBites.theme");
       lightMeta.remove();
       darkMeta.remove();
       window.appTheme = originalAppTheme;

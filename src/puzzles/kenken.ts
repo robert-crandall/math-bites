@@ -361,6 +361,15 @@ export function verifyKenKen(puzzle: KenKenPuzzle, solution: KenKenSolution): Ve
       ),
     );
   }
+  if (puzzle.cages.every((cage) => cage.op === "=")) {
+    errors.push(
+      verifyError(
+        "/puzzleData/cages",
+        "no_blanks",
+        "KenKen puzzle must have at least one editable cell",
+      ),
+    );
+  }
 
   const fullMask = ((1 << n) - 1) << 1;
   for (let r = 0; r < n; r += 1) {

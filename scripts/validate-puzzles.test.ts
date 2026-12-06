@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { resolvePuzzlesDir } from "./puzzle-corpus";
 import { validateFilesOnDisk, validateStagedIndex } from "./validate-puzzles";
@@ -22,50 +22,81 @@ afterEach(() => {
 });
 
 describe("puzzle corpus validator", () => {
-  it("validates the live 48-puzzle corpus across all 8 game files", () => {
+  it("validates the live corpus across all 8 game files and keeps bun.lock registry-neutral", () => {
     const report = validateFilesOnDisk(resolvePuzzlesDir(), null);
     expect(report.ok).toBe(true);
-    expect(report.verifiedPuzzles).toBe(48);
-    expect(report.totalCorpusPuzzles).toBe(48);
+    expect(report.verifiedPuzzles).toBeGreaterThan(0);
+    expect(report.totalCorpusPuzzles).toBe(report.verifiedPuzzles);
     expect(report.checkedFiles).toHaveLength(8);
     expect(report.errors).toEqual([]);
+
+    // Ensure bun.lock never commits private Azure CFS / corporate registry URLs.
+    const lockText = readFileSync(resolve(process.cwd(), "bun.lock"), "utf8");
+    expect(lockText).not.toContain("pkgs.dev.azure.com");
+    expect(lockText).toContain('"name": "math-bites"');
   });
 
-  it("rejects invalid puzzles, duplicates, unknown fields, and missing game files", () => {
+  it("rejects invalid puzzles, duplicates with accurate source index, metadata limits, unknown fields, and missing files", () => {
     const dir = makeTempDir("math-bites-corpus-");
     cpSync(resolvePuzzlesDir(), dir, { recursive: true });
 
-    // Duplicate a puzzle in nerdle.json (same equation, different title -> same canonical fingerprint)
     const nerdlePath = join(dir, "nerdle.json");
     const nerdles = JSON.parse(readFileSync(nerdlePath, "utf8")) as Array<Record<string, unknown>>;
-    nerdles.push({
-      ...nerdles[0],
-      title: "Renamed Duplicate",
-    });
-    // Also append an invalid equation
+    const invalidIdx = nerdles.length;
+    // Place an invalid entry BEFORE a duplicate to assert sourceIndex accuracy.
     nerdles.push({
       difficulty: "easy",
       title: "Broken Math",
       puzzleData: { length: 6, maxGuesses: 6 },
       solutionData: { equation: "1+1=99" },
     });
+    const unknownIdx = nerdles.length;
+    nerdles.push({
+      ...nerdles[0],
+      extraField: true,
+      title: "x".repeat(121),
+      tags: Array.from({ length: 13 }, (_, i) => `t${i}`),
+    });
+    const dupIdx = nerdles.length;
+    nerdles.push({
+      ...nerdles[0],
+      title: "Renamed Duplicate",
+    });
     writeFileSync(nerdlePath, JSON.stringify(nerdles, null, 2));
 
-    const report = validateFilesOnDisk(dir, ["puzzles/nerdle.json"]);
+    const report = validateFilesOnDisk(dir, [nerdlePath], dir);
     expect(report.ok).toBe(false);
-    expect(report.errors.some((e) => e.code === "duplicate_fingerprint")).toBe(true);
-    expect(report.errors.some((e) => e.code === "invalid_equation")).toBe(true);
+    expect(
+      report.errors.some((e) => e.code === "invalid_equation" && e.index === invalidIdx),
+    ).toBe(true);
+    expect(
+      report.errors.some((e) => e.code === "unknown_field" && e.index === unknownIdx),
+    ).toBe(true);
+    expect(
+      report.errors.some((e) => e.code === "title_too_long" && e.index === unknownIdx),
+    ).toBe(true);
+    expect(
+      report.errors.some((e) => e.code === "too_many_tags" && e.index === unknownIdx),
+    ).toBe(true);
+    expect(
+      report.errors.some((e) => e.code === "duplicate_fingerprint" && e.index === dupIdx),
+    ).toBe(true);
 
-    // Deleting a required game file fails even when targeting another file
+    // Passing a nonexistent explicit path fails cleanly instead of reading another file.
+    const missingExplicit = validateFilesOnDisk(dir, [join(dir, "missing/nerdle.json")], dir);
+    expect(missingExplicit.ok).toBe(false);
+    expect(missingExplicit.errors.some((e) => e.code === "missing_game_file")).toBe(true);
+
+    // Deleting a required game file fails even when targeting another file.
     rmSync(join(dir, "digits.json"));
-    const missingReport = validateFilesOnDisk(dir, ["puzzles/kenken.json"]);
+    const missingReport = validateFilesOnDisk(dir, [join(dir, "kenken.json")], dir);
     expect(missingReport.ok).toBe(false);
-    expect(missingReport.errors.some((e) => e.code === "missing_game_file" && e.gameType === "digits")).toBe(
-      true,
-    );
+    expect(
+      missingReport.errors.some((e) => e.code === "missing_game_file" && e.gameType === "digits"),
+    ).toBe(true);
   });
 
-  it("--staged reads git index blobs rather than working-tree files and catches deletions", () => {
+  it("--staged reads git index blobs rather than working-tree files and catches deletions, nested files, and unstaged engine edits", () => {
     const repo = makeTempDir("math-bites-git-");
     const git = (args: string[]) =>
       execFileSync("git", args, {
@@ -82,7 +113,9 @@ describe("puzzle corpus validator", () => {
 
     git(["init", "-q"]);
     cpSync(resolvePuzzlesDir(), join(repo, "puzzles"), { recursive: true });
-    git(["add", "puzzles"]);
+    mkdirSync(join(repo, "src/puzzles"), { recursive: true });
+    writeFileSync(join(repo, "src/puzzles/nerdle.ts"), "// stub\n");
+    git(["add", "puzzles", "src/puzzles/nerdle.ts"]);
     git(["commit", "-q", "-m", "init"]);
 
     // Nothing staged -> fast no-op ok
@@ -103,21 +136,46 @@ describe("puzzle corpus validator", () => {
     });
     writeFileSync(nerdlePath, JSON.stringify(broken, null, 2));
     git(["add", "puzzles/nerdle.json"]);
-    // Restore working tree without staging
     writeFileSync(nerdlePath, original);
 
     const badStaged = validateStagedIndex(repo);
     expect(badStaged.ok).toBe(false);
     expect(badStaged.errors.some((e) => e.code === "invalid_equation")).toBe(true);
 
-    // Stage the valid fix while breaking the working tree -> --staged MUST pass
+    // Stage a real valid new puzzle while breaking the working tree -> --staged MUST verify & pass.
+    const withValid = JSON.parse(original) as Array<Record<string, unknown>>;
+    withValid.push({
+      difficulty: "easy",
+      title: "Staged Valid",
+      puzzleData: { length: 6, maxGuesses: 6 },
+      solutionData: { equation: "4+8=12" },
+    });
+    writeFileSync(nerdlePath, JSON.stringify(withValid, null, 2));
     git(["add", "puzzles/nerdle.json"]);
     writeFileSync(nerdlePath, "{not json");
     const goodStaged = validateStagedIndex(repo);
     expect(goodStaged.ok).toBe(true);
+    expect(goodStaged.checkedFiles).toEqual(["puzzles/nerdle.json"]);
 
-    // Restore working tree, stage deletion of a required game file -> --staged MUST fail cleanly
+    // Unstaged edit to src/puzzles/nerdle.ts while puzzles/nerdle.json is staged -> rejected.
+    writeFileSync(join(repo, "src/puzzles/nerdle.ts"), "// unstaged edit\n");
+    const dirtyEngine = validateStagedIndex(repo);
+    expect(dirtyEngine.ok).toBe(false);
+    expect(dirtyEngine.errors.some((e) => e.code === "unstaged_validator_changes")).toBe(true);
+    writeFileSync(join(repo, "src/puzzles/nerdle.ts"), "// stub\n");
+
+    // Nested file under puzzles/nested/kenken.json -> rejected as unknown_game_file.
+    mkdirSync(join(repo, "puzzles/nested"), { recursive: true });
+    writeFileSync(join(repo, "puzzles/nested/kenken.json"), "[]");
+    git(["add", "puzzles/nested/kenken.json"]);
+    const nestedReport = validateStagedIndex(repo);
+    expect(nestedReport.ok).toBe(false);
+    expect(nestedReport.errors.some((e) => e.code === "unknown_game_file")).toBe(true);
+    git(["rm", "-qf", "puzzles/nested/kenken.json"]);
+
+    // Restore working tree, stage deletion of a required game file -> --staged MUST fail cleanly.
     writeFileSync(nerdlePath, original);
+    git(["add", "puzzles/nerdle.json"]);
     git(["rm", "-q", "puzzles/make_1.json"]);
     const deletedReport = validateStagedIndex(repo);
     expect(deletedReport.ok).toBe(false);

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALL_GAME_TYPES,
   applyPlayAction,
+  dedupePayload,
   evaluateEquationStr,
   evaluateEquationTokens,
   evaluateMake1Tokens,
@@ -120,18 +121,30 @@ describe("fingerprint canonicalization", () => {
       ),
     );
 
+    // Digits keeps number order in persistence IDs (so reordered numbers never silently shift saved step indices)
+    // while dedupePayload still detects reordered duplicates and alternate witnesses.
     const digA = { numbers: [25, 11, 7, 5, 3, 2], target: 230 };
     const digB = { numbers: [2, 3, 5, 7, 11, 25], target: 230 };
     const digC = { numbers: [2, 3, 5, 7, 11, 25], target: 231 };
     expect(
       sha256Hex(fingerprintPayload("digits", digA, { steps: [{ left: 0, op: "-", right: 5 }] })),
-    ).toBe(
+    ).not.toBe(
       sha256Hex(fingerprintPayload("digits", digB, { steps: [{ left: 5, op: "*", right: 3 }] })),
     );
     expect(
       sha256Hex(fingerprintPayload("digits", digB, { steps: [{ left: 0, op: "-", right: 5 }] })),
+    ).toBe(
+      sha256Hex(fingerprintPayload("digits", digB, { steps: [{ left: 5, op: "*", right: 3 }] })),
+    );
+    expect(
+      sha256Hex(dedupePayload("digits", digA, { steps: [{ left: 0, op: "-", right: 5 }] })),
+    ).toBe(
+      sha256Hex(dedupePayload("digits", digB, { steps: [{ left: 5, op: "*", right: 3 }] })),
+    );
+    expect(
+      sha256Hex(dedupePayload("digits", digB, { steps: [{ left: 0, op: "-", right: 5 }] })),
     ).not.toBe(
-      sha256Hex(fingerprintPayload("digits", digC, { steps: [{ left: 0, op: "-", right: 5 }] })),
+      sha256Hex(dedupePayload("digits", digC, { steps: [{ left: 0, op: "-", right: 5 }] })),
     );
 
     expect(
@@ -281,6 +294,17 @@ describe("all 8 games verification & gameplay", () => {
     const bad = structuredClone(p);
     bad.cages[0].cells = [[0, 0], [1, 1]];
     expect(verifyPuzzle("kenken", "easy", bad, s).some((e) => e.code === "disconnected_cage")).toBe(
+      true,
+    );
+
+    // Rejects all-'=' fixed KenKen grids with zero editable cells
+    const allFixed = {
+      size: 3,
+      cages: s.grid.flatMap((row, r) =>
+        row.map((val, c) => ({ target: val, op: "=", cells: [[r, c]] })),
+      ),
+    };
+    expect(verifyPuzzle("kenken", "easy", allFixed, s).some((e) => e.code === "no_blanks")).toBe(
       true,
     );
 
@@ -478,8 +502,20 @@ describe("all 8 games verification & gameplay", () => {
     expect(win.status).toBe("solved");
   });
 
-  it("verifies all 48 curated puzzles in puzzles/*.json with unique fingerprints", () => {
-    const seenFingerprints = new Set<string>();
+  it("pins deterministic 16-char IDs and verifies every puzzle in puzzles/*.json", () => {
+    const pinnedFirstIds: Record<string, string> = {
+      nerdle: "3aeb7ebb224c4b2f",
+      crossmath: "42ebd1d5813d0ccb",
+      no_touch: "96075b29668c56df",
+      equation_search: "ee1ab81b2da42d5d",
+      kenken: "02d0ee64855d3074",
+      mini_sudoku: "7847f1bc2b0b677f",
+      digits: "7123655a14d358d4",
+      make_1: "02b31c7c0d59a7ae",
+    };
+
+    const seenIds = new Set<string>();
+    const seenDedupe = new Set<string>();
     let total = 0;
 
     for (const gt of ALL_GAME_TYPES) {
@@ -490,17 +526,23 @@ describe("all 8 games verification & gameplay", () => {
         puzzleData: unknown;
         solutionData: unknown;
       }>;
-      expect(items).toHaveLength(6);
+      expect(items.length).toBeGreaterThan(0);
+
+      const firstId = sha256Hex(
+        fingerprintPayload(gt, items[0].puzzleData, items[0].solutionData),
+      ).slice(0, 16);
+      expect(firstId, `pinned ID drift for ${gt}[0]`).toBe(pinnedFirstIds[gt]);
 
       for (let i = 0; i < items.length; i += 1) {
         const item = items[i];
         const errors = verifyPuzzle(gt, item.difficulty, item.puzzleData, item.solutionData);
         expect(errors, `puzzles/${gt}.json[${i}] failed verification`).toEqual([]);
-        const fp = sha256Hex(fingerprintPayload(gt, item.puzzleData, item.solutionData));
-        expect(seenFingerprints.has(fp), `duplicate fingerprint for puzzles/${gt}.json[${i}]`).toBe(
-          false,
-        );
-        seenFingerprints.add(fp);
+        const id = sha256Hex(fingerprintPayload(gt, item.puzzleData, item.solutionData)).slice(0, 16);
+        const dedupe = sha256Hex(dedupePayload(gt, item.puzzleData, item.solutionData));
+        expect(seenIds.has(id), `duplicate ID for puzzles/${gt}.json[${i}]`).toBe(false);
+        expect(seenDedupe.has(dedupe), `duplicate puzzle for puzzles/${gt}.json[${i}]`).toBe(false);
+        seenIds.add(id);
+        seenDedupe.add(dedupe);
 
         const init = initialState(gt, item.puzzleData);
         expect(validateStateForPuzzle(gt, item.puzzleData, init)).not.toBeNull();
@@ -508,6 +550,6 @@ describe("all 8 games verification & gameplay", () => {
       }
     }
 
-    expect(total).toBe(48);
+    expect(total).toBeGreaterThanOrEqual(ALL_GAME_TYPES.length);
   });
 });

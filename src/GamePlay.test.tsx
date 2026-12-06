@@ -26,7 +26,7 @@ import type {
   NoTouchPuzzle,
   NoTouchState,
 } from "./lib/games";
-import { createProgressStore } from "./lib/storage";
+import { createProgressStore, PROGRESS_KEY_PREFIX } from "./lib/storage";
 import themesCss from "./themes.css?raw";
 
 async function waitFor(assertion: () => void, timeoutMs = 1500): Promise<void> {
@@ -680,5 +680,52 @@ describe("Math Bites gameplay flows", () => {
     expect(ntState().notes).toEqual({ "1": [5] });
     d3();
     nHost.remove();
+  });
+
+  it("refreshes the active puzzle session and clears stale feedback when another tab updates localStorage", async () => {
+    const store = createProgressStore(window.localStorage);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    dispose = render(() => <AppShell store={store} />, host);
+    flush();
+
+    Array.from(host.querySelectorAll('[role="radio"]'))
+      .find((b) => b.textContent?.trim() === "Easy")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    flush();
+
+    (host.querySelector('button[data-game="mini_sudoku"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(host.querySelector('[aria-label="4 by 4 Mini Sudoku board"]')).not.toBeNull();
+    });
+
+    // Request a Hint so a transient hint banner is visible on this tab.
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.trim() === "Hint")!
+      .click();
+    flush();
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Placed");
+
+    // Simulate another tab solving that same puzzle via localStorage + StorageEvent.
+    const progressKey = Object.keys(window.localStorage).find((k) =>
+      k.startsWith(PROGRESS_KEY_PREFIX),
+    )!;
+    const saved = JSON.parse(window.localStorage.getItem(progressKey)!) as Record<string, unknown>;
+    window.localStorage.setItem(
+      progressKey,
+      JSON.stringify({
+        ...saved,
+        rev: (saved.rev as number) + 1,
+        status: "solved",
+        solvedOn: "2026-03-08",
+        completedAt: "2026-03-08T12:00:00Z",
+        updatedAt: "2026-03-08T12:00:00Z",
+      }),
+    );
+    window.dispatchEvent(new StorageEvent("storage", { key: progressKey }));
+    flush();
+
+    expect(host.textContent).toContain("✓ Solved");
+    expect(host.textContent).not.toContain("Placed ");
   });
 });

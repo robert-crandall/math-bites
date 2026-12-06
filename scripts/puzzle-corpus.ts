@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import {
   ALL_GAME_TYPES,
+  dedupePayload,
   fingerprintPayload,
   hasOnlyKeys,
   isDifficulty,
@@ -28,9 +29,16 @@ export interface CorpusError {
   message: string;
 }
 
+export interface ParsedPuzzleEntry {
+  sourceIndex: number;
+  dedupeKey: string;
+  puzzle: LoadedPuzzle;
+}
+
 export interface ParsedGameCorpus {
   gameType: GameType;
   file: string;
+  entries: ParsedPuzzleEntry[];
   puzzles: LoadedPuzzle[];
   errors: CorpusError[];
 }
@@ -52,6 +60,15 @@ export function computeFingerprintId(
   solutionData: unknown,
 ): string {
   const payload = fingerprintPayload(gameType, puzzleData, solutionData);
+  return createHash("sha256").update(payload, "utf8").digest("hex").slice(0, 16);
+}
+
+export function computeDedupeKey(
+  gameType: GameType,
+  puzzleData: unknown,
+  solutionData: unknown,
+): string {
+  const payload = dedupePayload(gameType, puzzleData, solutionData);
   return createHash("sha256").update(payload, "utf8").digest("hex");
 }
 
@@ -90,6 +107,8 @@ function validateMetadata(raw: unknown): {
   }
   if (raw.title !== undefined && raw.title !== null && typeof raw.title !== "string") {
     errors.push(verifyError("/title", "invalid_title", "title must be a string or null"));
+  } else if (typeof raw.title === "string" && [...raw.title].length > 120) {
+    errors.push(verifyError("/title", "title_too_long", "title must be at most 120 characters"));
   }
   if (
     raw.authorNote !== undefined &&
@@ -99,10 +118,32 @@ function validateMetadata(raw: unknown): {
     errors.push(
       verifyError("/authorNote", "invalid_author_note", "authorNote must be a string or null"),
     );
+  } else if (typeof raw.authorNote === "string" && [...raw.authorNote].length > 500) {
+    errors.push(
+      verifyError(
+        "/authorNote",
+        "author_note_too_long",
+        "authorNote must be at most 500 characters",
+      ),
+    );
   }
   if (raw.tags !== undefined) {
     if (!Array.isArray(raw.tags) || raw.tags.some((t) => typeof t !== "string")) {
       errors.push(verifyError("/tags", "invalid_tags", "tags must be an array of strings"));
+    } else {
+      if (raw.tags.length > 12) {
+        errors.push(
+          verifyError("/tags", "too_many_tags", "at most 12 tags are allowed per puzzle"),
+        );
+      }
+      for (let i = 0; i < raw.tags.length; i += 1) {
+        const trimmed = (raw.tags[i] as string).trim();
+        if (trimmed.length === 0 || [...trimmed].length > 40) {
+          errors.push(
+            verifyError(`/tags/${i}`, "invalid_tag", "each tag must be 1..=40 characters"),
+          );
+        }
+      }
     }
   }
   if (!("puzzleData" in raw)) {
@@ -128,8 +169,8 @@ function validateMetadata(raw: unknown): {
 }
 
 /**
- * Parse, verify (optionally skipping expensive solvers for unchanged files during staged duplicate checks),
- * and attach deterministic SHA-256 fingerprint IDs to one game JSON blob.
+ * Parse a game JSON file and attach deterministic 16-char SHA-256 IDs + deduplication keys.
+ * Pass `runVerifier: true` (used by `validate-puzzles.ts`) to run full mathematical & uniqueness verification.
  */
 export function parseGameJson(
   gameType: GameType,
@@ -138,6 +179,7 @@ export function parseGameJson(
   options: { runVerifier: boolean },
 ): ParsedGameCorpus {
   const errors: CorpusError[] = [];
+  const entries: ParsedPuzzleEntry[] = [];
   const puzzles: LoadedPuzzle[] = [];
 
   let parsed: unknown;
@@ -153,7 +195,7 @@ export function parseGameJson(
       code: "invalid_json",
       message: `invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
     });
-    return { gameType, file: fileLabel, puzzles, errors };
+    return { gameType, file: fileLabel, entries, puzzles, errors };
   }
 
   if (!Array.isArray(parsed)) {
@@ -166,7 +208,7 @@ export function parseGameJson(
       code: "invalid_root",
       message: "puzzle file root must be a JSON array",
     });
-    return { gameType, file: fileLabel, puzzles, errors };
+    return { gameType, file: fileLabel, entries, puzzles, errors };
   }
 
   for (let idx = 0; idx < parsed.length; idx += 1) {
@@ -209,8 +251,10 @@ export function parseGameJson(
     }
 
     let id: string;
+    let dedupeKey: string;
     try {
       id = computeFingerprintId(gameType, entry.puzzleData, entry.solutionData);
+      dedupeKey = computeDedupeKey(gameType, entry.puzzleData, entry.solutionData);
     } catch (err) {
       errors.push({
         file: fileLabel,
@@ -224,7 +268,7 @@ export function parseGameJson(
       continue;
     }
 
-    puzzles.push({
+    const puzzle: LoadedPuzzle = {
       id,
       gameType,
       difficulty: entry.difficulty,
@@ -233,16 +277,19 @@ export function parseGameJson(
       tags: entry.tags ?? [],
       puzzleData: entry.puzzleData,
       solutionData: entry.solutionData,
-    });
+    };
+    entries.push({ sourceIndex: idx, dedupeKey, puzzle });
+    puzzles.push(puzzle);
   }
 
-  return { gameType, file: fileLabel, puzzles, errors };
+  return { gameType, file: fileLabel, entries, puzzles, errors };
 }
 
-export function loadVerifiedGameFile(
-  puzzlesDir: string,
-  gameType: GameType,
-): LoadedPuzzle[] {
+/**
+ * Load one game JSON file for the Vite bundle with precomputed IDs.
+ * Mathematical verification is enforced separately by `bun run validate` and CI.
+ */
+export function loadGameFile(puzzlesDir: string, gameType: GameType): LoadedPuzzle[] {
   const filePath = resolve(puzzlesDir, `${gameType}.json`);
   const jsonText = readFileSync(filePath, "utf8");
   const parsed = parseGameJson(gameType, `puzzles/${gameType}.json`, jsonText, {
@@ -260,7 +307,7 @@ export function loadVerifiedGameFile(
 export function loadCatalogIndex(puzzlesDir: string): CatalogEntry[] {
   const catalog: CatalogEntry[] = [];
   for (const gameType of ALL_GAME_TYPES) {
-    const items = loadVerifiedGameFile(puzzlesDir, gameType);
+    const items = loadGameFile(puzzlesDir, gameType);
     for (const p of items) {
       catalog.push({
         id: p.id,

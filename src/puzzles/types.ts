@@ -336,6 +336,7 @@ export interface OverviewResponse {
 export interface PlayProgressView {
   status: ProgressStatus;
   hasStarted: boolean;
+  rev?: number;
   stateData: unknown;
   hintsUsed: number;
   checksUsed: number;
@@ -434,8 +435,8 @@ export function sanitizeNotes(
 }
 
 /**
- * Canonical JSON serialization matching Rust `serde_json::to_vec` on `serde_json::Value`
- * (lexicographically sorted object keys, no extra whitespace).
+ * Deterministic canonical JSON serializer (sorted object keys, no whitespace).
+ * Changing this output changes computed puzzle IDs and orphans saved `localStorage` progress.
  */
 export function canonicalJsonStringify(value: unknown): string {
   if (value === null || typeof value !== "object") {
@@ -519,8 +520,8 @@ export function canonicalizeForFingerprint(
     }
     case "digits": {
       const p = puzzleData as DigitsPuzzle;
-      const numbers = [...p.numbers].sort((a, b) => a - b);
-      return [{ numbers, target: p.target }, null];
+      // Preserve number order in persistence IDs because saved Digits steps index into `numbers`.
+      return [{ numbers: p.numbers, target: p.target }, null];
     }
     case "make_1": {
       const p = puzzleData as Make1Puzzle;
@@ -540,4 +541,21 @@ export function fingerprintPayload(
 ): string {
   const [normP, normS] = canonicalizeForFingerprint(gameType, puzzleData, solutionData);
   return `${gameType}\0${canonicalJsonStringify(normP)}\0${canonicalJsonStringify(normS)}`;
+}
+
+/**
+ * Deduplication payload used by the corpus validator. Identical to `fingerprintPayload` except
+ * Digits sorts `numbers` so reordered copies of the same Digits puzzle are still flagged as dupes.
+ */
+export function dedupePayload(
+  gameType: GameType,
+  puzzleData: unknown,
+  solutionData: unknown,
+): string {
+  if (gameType === "digits") {
+    const p = puzzleData as DigitsPuzzle;
+    const normP = { numbers: [...p.numbers].sort((a, b) => a - b), target: p.target };
+    return `${gameType}\0${canonicalJsonStringify(normP)}\0null`;
+  }
+  return fingerprintPayload(gameType, puzzleData, solutionData);
 }
