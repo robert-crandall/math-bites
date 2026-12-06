@@ -97,90 +97,96 @@ export function KenKenBoard(props: {
 
   return (
     <div class="flex flex-col items-center gap-4 w-full">
-      <div
-        class={[
-          "grid w-full max-w-sm border-2 border-base-content/80 rounded-lg overflow-hidden bg-base-100 shadow-xs",
-          size() === 3
-            ? "grid-cols-3"
-            : size() === 4
-              ? "grid-cols-4"
-              : size() === 5
-                ? "grid-cols-5"
-                : "grid-cols-6",
-        ]}
-        role="grid"
-        aria-label={`${size()} by ${size()} KenKen board`}
-      >
-        <For each={indices()}>
-          {(r) => (
-            <For each={indices()}>
-              {(c) => {
-                const info = () => cageInfo();
-                const cageId = () => info().owner[r]?.[c] ?? -1;
-                const label = () => info().labels.get(`${r},${c}`);
-                const val = () => props.state.grid[r]?.[c] ?? null;
-                const cellNotes = () => (val() == null ? notesMap()[`${r},${c}`] ?? [] : []);
-                const isSelected = () => {
-                  const s = selected();
-                  return s !== null && s[0] === r && s[1] === c;
-                };
-                const isWrong = () => props.wrongCells.has(`${r},${c}`);
-                const isFixed = () => info().fixedCells.has(`${r},${c}`);
-                const cageObj = () => props.puzzle.cages[cageId()];
-                const borderRight = () =>
-                  c + 1 < size() && info().owner[r]?.[c + 1] !== cageId();
-                const borderBottom = () =>
-                  r + 1 < size() && info().owner[r + 1]?.[c] !== cageId();
+      <div class="relative w-full max-w-sm aspect-square border-2 border-base-content/80 rounded-lg overflow-hidden bg-base-100 shadow-xs">
+        <div
+          class={[
+            "absolute inset-0 grid",
+            size() === 3
+              ? "grid-cols-3 grid-rows-3"
+              : size() === 4
+                ? "grid-cols-4 grid-rows-4"
+                : size() === 5
+                  ? "grid-cols-5 grid-rows-5"
+                  : "grid-cols-6 grid-rows-6",
+          ]}
+          role="grid"
+          aria-label={`${size()} by ${size()} KenKen board`}
+        >
+          <For each={indices()}>
+            {(r) => (
+              <For each={indices()}>
+                {(c) => {
+                  const info = () => cageInfo();
+                  const cageId = () => info().owner[r]?.[c] ?? -1;
+                  const label = () => info().labels.get(`${r},${c}`);
+                  const val = () => props.state.grid[r]?.[c] ?? null;
+                  const cellNotes = () => (val() == null ? notesMap()[`${r},${c}`] ?? [] : []);
+                  const isSelected = () => {
+                    const s = selected();
+                    return s !== null && s[0] === r && s[1] === c;
+                  };
+                  const isWrong = () => props.wrongCells.has(`${r},${c}`);
+                  const isFixed = () => info().fixedCells.has(`${r},${c}`);
+                  const cageObj = () => props.puzzle.cages[cageId()];
+                  const borderRight = () =>
+                    c + 1 < size() && info().owner[r]?.[c + 1] !== cageId();
+                  const borderBottom = () =>
+                    r + 1 < size() && info().owner[r + 1]?.[c] !== cageId();
 
-                return (
-                  <button
-                    type="button"
-                    class={[
-                      "relative aspect-square flex items-center justify-center font-bold border border-base-300/60 transition-colors touch-manipulation cursor-pointer",
-                      val() != null
-                        ? size() >= 5
-                          ? "text-xl pt-3"
-                          : "text-2xl pt-2"
-                        : "pt-3.5 sm:pt-4",
-                      borderRight() ? "border-r-2 border-r-base-content/80" : "",
-                      borderBottom() ? "border-b-2 border-b-base-content/80" : "",
-                      isSelected()
-                        ? "bg-primary/20 text-base-content ring-2 ring-inset ring-primary"
-                        : isWrong()
-                          ? "bg-error/20 text-error"
-                          : isFixed()
-                            ? "bg-base-200/70 text-base-content"
-                            : "bg-base-100 text-base-content",
-                    ]}
-                    aria-label={`Row ${r + 1} column ${c + 1}${cageObj() ? `, cage ${cageId() + 1} target ${cageObj()?.target}${cageObj()?.op === "=" ? "" : ` ${formatMathSymbol(cageObj()?.op ?? "")}`}` : ""}${val() != null ? `, value ${val()}` : `, empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isFixed() ? ", fixed" : ""}`}
-                    onClick={(e) => {
-                      e.currentTarget.focus({ preventScroll: true });
-                      setSelected([r, c]);
-                    }}
-                  >
-                    <Show when={label()}>
-                      {(lbl) => (
-                        <span class="absolute top-0.5 left-1 text-[10px] sm:text-xs font-semibold leading-none text-muted select-none">
-                          {lbl()}
-                        </span>
-                      )}
-                    </Show>
-                    <Show
-                      when={val() != null}
-                      fallback={
-                        <Show when={cellNotes().length > 0}>
-                          <CellNotes max={size()} notes={cellNotes()} />
-                        </Show>
-                      }
+                  return (
+                    <button
+                      type="button"
+                      class={[
+                        "relative w-full h-full min-w-0 min-h-0 overflow-hidden flex items-center justify-center font-bold border border-base-300/60 transition-colors touch-manipulation cursor-pointer focus-visible:z-10",
+                        val() != null
+                          ? size() >= 5
+                            ? "text-xl pt-3"
+                            : "text-2xl pt-2"
+                          : "",
+                        borderRight() ? "border-r-2 border-r-base-content/80" : "",
+                        borderBottom() ? "border-b-2 border-b-base-content/80" : "",
+                        isSelected()
+                          ? "bg-primary/20 text-base-content ring-2 ring-inset ring-primary"
+                          : isWrong()
+                            ? "bg-error/20 text-error"
+                            : isFixed()
+                              ? "bg-base-200/70 text-base-content"
+                              : "bg-base-100 text-base-content",
+                      ]}
+                      aria-label={`Row ${r + 1} column ${c + 1}${cageObj() ? `, cage ${cageId() + 1} target ${cageObj()?.target}${cageObj()?.op === "=" ? "" : ` ${formatMathSymbol(cageObj()?.op ?? "")}`}` : ""}${val() != null ? `, value ${val()}` : `, empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isFixed() ? ", fixed" : ""}`}
+                      onClick={(e) => {
+                        e.currentTarget.focus({ preventScroll: true });
+                        setSelected([r, c]);
+                      }}
                     >
-                      <span>{val()}</span>
-                    </Show>
-                  </button>
-                );
-              }}
-            </For>
-          )}
-        </For>
+                      <Show when={label()}>
+                        {(lbl) => (
+                          <span class="absolute top-0.5 left-1 text-[10px] sm:text-xs font-semibold leading-none text-muted select-none">
+                            {lbl()}
+                          </span>
+                        )}
+                      </Show>
+                      <Show
+                        when={val() != null}
+                        fallback={
+                          <Show when={cellNotes().length > 0}>
+                            <CellNotes
+                              max={size()}
+                              notes={cellNotes()}
+                              insetClass="inset-x-0 bottom-0 top-3.5 sm:top-4"
+                            />
+                          </Show>
+                        }
+                      >
+                        <span>{val()}</span>
+                      </Show>
+                    </button>
+                  );
+                }}
+              </For>
+            )}
+          </For>
+        </div>
       </div>
 
       <DigitKeypad
