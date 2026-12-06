@@ -1,3 +1,3 @@
 # Copilot Instructions
 
-See [`AGENTS.md`](../AGENTS.md) for architecture, contract generation (`make spec`), and verification (`make check && make test`) instructions.
+See [`AGENTS.md`](../AGENTS.md) for architecture, puzzle authoring/validation (`bun run validate`), and verification (`bun run check && bun run test && bun run validate`) instructions.

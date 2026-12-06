@@ -1,0 +1,124 @@
+[
+  {
+    "difficulty": "easy",
+    "title": "Even Balance",
+    "authorNote": "Pair up matching differences to cancel to 1.",
+    "tags": [
+      "4-numbers"
+    ],
+    "puzzleData": {
+      "numbers": [
+        4,
+        6,
+        8,
+        10
+      ]
+    },
+    "solutionData": {
+      "expression": "(10 - 8) / (6 - 4)"
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Matching Eights",
+    "authorNote": "Build 8 on both sides of the fraction bar.",
+    "tags": [
+      "4-numbers"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        3,
+        5,
+        10
+      ]
+    },
+    "solutionData": {
+      "expression": "(10 - 2) / (5 + 3)"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Root & Power",
+    "authorNote": "Square roots and exponents unlock clean ratios.",
+    "tags": [
+      "4-numbers",
+      "sqrt",
+      "exponent"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        4,
+        5,
+        9
+      ]
+    },
+    "solutionData": {
+      "expression": "(sqrt(9) ^ 2 - 4) / 5"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Factorial Fold",
+    "authorNote": "Use 4! to turn a small tile into 24.",
+    "tags": [
+      "4-numbers",
+      "factorial"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        4,
+        7,
+        8
+      ]
+    },
+    "solutionData": {
+      "expression": "(7 - 3) - (4! / 8)"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Five-Tile Power",
+    "authorNote": "Five numbers combining square root, exponent, and a clean ratio.",
+    "tags": [
+      "5-numbers",
+      "sqrt",
+      "exponent"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        3,
+        5,
+        7,
+        9
+      ]
+    },
+    "solutionData": {
+      "expression": "(2 ^ sqrt(9) + 7) / (5 * 3)"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Factorial Quintet",
+    "authorNote": "Two factorials balance numerator and denominator at 14.",
+    "tags": [
+      "5-numbers",
+      "factorial"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        3,
+        4,
+        6,
+        10
+      ]
+    },
+    "solutionData": {
+      "expression": "(4! - 10) / (3! + 6 + 2)"
+    }
+  }
+]

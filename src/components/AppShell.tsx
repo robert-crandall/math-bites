@@ -1,0 +1,233 @@
+import { createSignal, onSettled, Show } from "solid-js";
+import { getCatalogIndex, loadPuzzleById } from "../lib/catalog";
+import type {
+  Difficulty,
+  GameType,
+  LoadedPuzzle,
+  OverviewResponse,
+  PlaySessionResponse,
+} from "../lib/games";
+import { localDateISO } from "../lib/games";
+import {
+  defaultProgressStore,
+  PROGRESS_KEY_PREFIX,
+  type LocalProgressStore,
+} from "../lib/storage";
+import { GamePlayView } from "./GamePlayView";
+import { QuickPlayHome } from "./QuickPlayHome";
+import { ThemePicker } from "./ThemePicker";
+import { ToastProvider, useToast } from "./UndoToast";
+
+export function AppShell(props: { store?: LocalProgressStore }) {
+  return (
+    <ToastProvider>
+      <AppShellContent store={props.store ?? defaultProgressStore} />
+    </ToastProvider>
+  );
+}
+
+const DIFFICULTY_STORAGE_KEY = "mathBites.difficulty";
+
+function loadSavedDifficulty(): Difficulty | null {
+  try {
+    const raw = window.localStorage.getItem(DIFFICULTY_STORAGE_KEY);
+    if (raw === "easy" || raw === "medium" || raw === "hard") return raw;
+  } catch {
+    // Ignore unavailable storage.
+  }
+  return null;
+}
+
+function AppShellContent(props: { store: LocalProgressStore }) {
+  const toast = useToast();
+  const catalog = getCatalogIndex();
+  const [view, setView] = createSignal<"home" | "play">("home");
+  const [overview, setOverview] = createSignal<OverviewResponse>(
+    props.store.getOverview(catalog, localDateISO()),
+  );
+  const [loadError, setLoadError] = createSignal<string | null>(null);
+  const [storageWarning, setStorageWarning] = createSignal(props.store.isMemoryOnly());
+  const [difficulty, setDifficultyState] = createSignal<Difficulty | null>(loadSavedDifficulty());
+  const [launching, setLaunching] = createSignal(false);
+  const [activePuzzle, setActivePuzzle] = createSignal<LoadedPuzzle | null>(null);
+  const [activeSession, setActiveSession] = createSignal<PlaySessionResponse | null>(null);
+  let launchGeneration = 0;
+
+  function syncStorageWarning() {
+    if (props.store.isMemoryOnly() && !storageWarning()) {
+      setStorageWarning(true);
+    }
+  }
+
+  function refreshOverview() {
+    setOverview(props.store.getOverview(catalog, localDateISO()));
+    syncStorageWarning();
+  }
+
+  function setDifficulty(next: Difficulty | null) {
+    setDifficultyState(next);
+    try {
+      if (next) {
+        window.localStorage.setItem(DIFFICULTY_STORAGE_KEY, next);
+      } else {
+        window.localStorage.removeItem(DIFFICULTY_STORAGE_KEY);
+      }
+    } catch {
+      syncStorageWarning();
+    }
+  }
+
+  onSettled(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === DIFFICULTY_STORAGE_KEY) {
+        setDifficultyState(loadSavedDifficulty());
+        return;
+      }
+      if (e.key !== null && !e.key.startsWith(PROGRESS_KEY_PREFIX)) return;
+      refreshOverview();
+      const current = activePuzzle();
+      if (
+        view() === "play" &&
+        current &&
+        (e.key === null || e.key === `${PROGRESS_KEY_PREFIX}${current.id}`)
+      ) {
+        setActiveSession(props.store.buildSession(current));
+      }
+    };
+
+    const onDayRefresh = () => {
+      if (document.visibilityState === "hidden") return;
+      refreshOverview();
+    };
+
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", onDayRefresh);
+    document.addEventListener("visibilitychange", onDayRefresh);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onDayRefresh);
+      document.removeEventListener("visibilitychange", onDayRefresh);
+    };
+  });
+
+  async function openPuzzleById(puzzleId: string) {
+    const gen = ++launchGeneration;
+    setLaunching(true);
+    setLoadError(null);
+    try {
+      const loaded = await loadPuzzleById(puzzleId);
+      if (gen !== launchGeneration) return;
+      if (!loaded) {
+        toast.showToast("Puzzle not found in catalog");
+        refreshOverview();
+        return;
+      }
+      setActivePuzzle(loaded);
+      setActiveSession(props.store.buildSession(loaded));
+      syncStorageWarning();
+      setView("play");
+    } catch {
+      if (gen !== launchGeneration) return;
+      setLoadError("Could not load puzzle pack. Reload the app if a new version was deployed.");
+      toast.showToast("Could not load puzzle pack");
+    } finally {
+      if (gen === launchGeneration) {
+        setLaunching(false);
+      }
+    }
+  }
+
+  async function launchNext(gameType?: GameType, excludeId?: string) {
+    const nextId = props.store.pickNextPuzzleId(catalog, {
+      gameType,
+      difficulty: difficulty(),
+      excludeId,
+    });
+    if (!nextId) {
+      toast.showToast("No more unsolved puzzles match that filter");
+      if (view() === "play") {
+        returnHome();
+      }
+      return;
+    }
+    await openPuzzleById(nextId);
+  }
+
+  function returnHome() {
+    launchGeneration += 1;
+    setLaunching(false);
+    setView("home");
+    setActivePuzzle(null);
+    setActiveSession(null);
+    refreshOverview();
+  }
+
+  function handleSessionUpdate(next: PlaySessionResponse) {
+    setActiveSession(next);
+    syncStorageWarning();
+  }
+
+  return (
+    <>
+      <Show when={storageWarning()}>
+        <div
+          class="sticky top-0 z-50 bg-warning text-warning-content border-b border-warning/30 pt-[calc(0.45rem+env(safe-area-inset-top))] pb-2 px-4 text-xs text-center"
+          role="alert"
+        >
+          Browser storage is unavailable - progress will only last for this tab.
+        </div>
+      </Show>
+
+      <Show
+        when={view() === "play" && activePuzzle() && activeSession()}
+        fallback={
+          <div class="min-h-dvh flex flex-col">
+            <header class="navbar sticky top-0 z-30 bg-base-100 border-b border-base-300 min-h-0 pt-[calc(0.5rem+env(safe-area-inset-top))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+              <div class="mx-auto w-full max-w-4xl px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-2.5 font-bold text-lg tracking-tight bg-transparent border-0 p-0 text-base-content cursor-pointer rounded-md hover:opacity-80"
+                  onClick={returnHome}
+                >
+                  <img
+                    class="size-7 rounded-md shrink-0"
+                    src={`${import.meta.env.BASE_URL}icon-192.png`}
+                    alt=""
+                  />
+                  <span>Math Bites</span>
+                </button>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <ThemePicker />
+                </div>
+              </div>
+            </header>
+
+            <main class="mx-auto w-full max-w-4xl pt-6 pb-[calc(3.5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] flex flex-col gap-6">
+              <QuickPlayHome
+                overview={overview()}
+                error={loadError()}
+                difficulty={difficulty()}
+                launching={launching()}
+                onSelectDifficulty={setDifficulty}
+                onPlayNext={(gt) => void launchNext(gt)}
+                onResume={(id) => void openPuzzleById(id)}
+                onReload={() => window.location.reload()}
+              />
+            </main>
+          </div>
+        }
+      >
+        <GamePlayView
+          puzzle={activePuzzle()!}
+          session={activeSession()!}
+          store={props.store}
+          loadingNext={launching()}
+          onUpdateSession={handleSessionUpdate}
+          onPlayNext={(excludeId) => void launchNext(undefined, excludeId)}
+          onBack={returnHome}
+        />
+      </Show>
+    </>
+  );
+}

@@ -1,0 +1,31 @@
+{
+  "name": "math-bites",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "validate": "bun scripts/validate-puzzles.ts",
+    "setup-hooks": "bun scripts/setup-hooks.ts"
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.0-rc.21",
+    "solid-js": "2.0.0-rc.21"
+  },
+  "devDependencies": {
+    "@solidjs/diagnostics": "2.0.0-rc.21",
+    "@solidjs/vite-plugin": "3.0.0-next.57",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "daisyui": "^5",
+    "jsdom": "30.0.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5",
+    "vitest": "^5.0.5"
+  }
+}

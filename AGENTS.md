@@ -4,73 +4,53 @@ Guidance for AI coding agents working in `robert-crandall/math-bites`.
 
 ## Overview
 
-`math-bites` is a self-hosted homelab web application and local `stdio` MCP server built on **`rust-home-server` + Solid 2.0**.
+`math-bites` is a pure TypeScript static math puzzle PWA hosted on GitHub Pages, with checked-in per-game puzzle JSON files and a shared TypeScript verification/gameplay engine.
 
-- **Shared backend (`rust_home_server` crate)**: Auth (Argon2id cookies, `pat_` bearer tokens, `FORWARD_AUTH_SECRET`, `CF_ACCESS_*`), PostgreSQL core migrations (`rust_home_server::db::CORE_MIGRATOR`), household profiles, IANA timezones, optional file uploads, optional Web Push, and `Idempotency-Key` middleware. Upgrade by bumping the `rust-home-server` git tag/rev in `Cargo.toml` and running `cargo update -p rust-home-server`.
-- **App backend (`src/`)**: Rust 2024 (`1.95+`), Axum `0.8`, SQLx `0.8` (PostgreSQL 18), `utoipa` + `utoipa-axum` (OpenAPI 3.1), `rust-embed` SPA serving. `src/lib.rs` defines `META` (`AppMeta`), `APP_MIGRATOR`, `LEGACY_SKIP_CORE_MIGRATIONS`, `connect_and_migrate`, `build_openapi_router`, `openapi_spec`, and `build_router`. Domain puzzle code lives in `src/game_routes.rs`, `src/puzzles/`, `src/seeds.rs`, and `src/store.rs`.
-- **MCP server**: `math-bites-mcp` (`rmcp` over local `stdio`), talking to the HTTP API using `rust_home_server::apiclient::{ApiClient, ClientConfig}` and `~/.config/math-bites.json` (`MCP_APP_URL` / `MCP_APP_TOKEN` overrides).
-- **Frontend**: Solid `2.0` (`solid-js@2.0.0-rc.*`, `@solidjs/web`, `@solidjs/vite-plugin`), Tailwind CSS `4` (`@tailwindcss/vite`) + DaisyUI `5`, Vite `8`, Vitest `5`, Bun `1.3+`, and `openapi-fetch` + `openapi-typescript`.
-
-## Authentication & Security Model
-
-- Production (`APP_ENV=production`) fails closed unless edge auth is configured (`FORWARD_AUTH_SECRET` for LAN `oauth2-proxy` or `CF_ACCESS_*` for Cloudflare Access), or `ALLOW_LOCAL_AUTH=true` is explicitly set. Local development allows local email/password auth out of the box.
-- Browser mutations (`/api/...` unsafe methods) are protected by `HttpOnly; SameSite=Lax` cookies (`math_bites_session`) plus `Sec-Fetch-Site` / `Origin` CSRF checks.
-- Bearer token callers (`Authorization: Bearer pat_<uuid>_<secret>`) bypass cookie and edge-auth fallback completely: if an `Authorization` header is present, cookies are never consulted.
-
-## Single-Source-of-Truth API Contract
-
-1. Add or update Axum handlers and request/response `#[derive(ToSchema)]` structs in `src/game_routes.rs` (merged into `core_openapi_router(&META, ...)` via `src/lib.rs`).
-2. Run `make spec` to regenerate both `docs/openapi.json` and `web/src/lib/api/schema.d.ts`.
-3. Never hand-edit `docs/openapi.json` or `web/src/lib/api/schema.d.ts`. CI's `spec` job runs `make spec` without Postgres or `web/build` and fails on any diff.
-4. Keep `#[derive(Embed)]` isolated to `src/bin/server.rs` so `cargo run --bin openapi` never depends on `web/build`.
-5. Keep `[profile.release.build-override] debug = 1` in `Cargo.toml` so macOS `ld`/`dyld` links `sqlx-macros` cleanly during `--release` builds without changing the stripped release binaries.
-
-## Database Migrations (`migrations/`)
-
-- `0001_auth.sql`..`0004_digits_and_make1.sql` are frozen already-applied sequential migrations. Never rename, edit, or delete them (`0001` and `0002` are covered in `LEGACY_SKIP_CORE_MIGRATIONS`).
-- Create all new app migrations with `make migration NAME=<snake_case>` (`YYYYMMDDHHMMSS_<snake_case>.sql`). Never add new `000N_` sequential migrations.
-- `rust_home_server::db::connect_and_migrate_with` merges `CORE_MIGRATOR` (minus `LEGACY_SKIP_CORE_MIGRATIONS`) and `APP_MIGRATOR` into one strict sorted migrator and rejects duplicate versions before touching Postgres.
+- **Stack**: Solid `2.0` (`solid-js@2.0.0-rc.*`, `@solidjs/web`, `@solidjs/vite-plugin`), Tailwind CSS `4` (`@tailwindcss/vite`) + DaisyUI `5`, Vite `8`, Vitest `5`, TypeScript `6`, Bun `1.3.x`.
+- **Shared puzzle engine (`src/puzzles/`)**: Pure TypeScript verifiers, uniqueness solvers, canonical fingerprint serialization, exact `BigInt` rational arithmetic (`expr.ts`), and gameplay reducers for all 8 games (`nerdle`, `crossmath`, `no_touch`, `equation_search`, `kenken`, `mini_sudoku`, `digits`, `make_1`). Used by both the browser app and `scripts/validate-puzzles.ts`.
+- **Puzzle corpus (`puzzles/*.json`)**: 8 per-game JSON arrays (`nerdle.json`, `crossmath.json`, `no_touch.json`, `equation_search.json`, `kenken.json`, `mini_sudoku.json`, `digits.json`, `make_1.json`). Entries omit `id` and `gameType`; `scripts/puzzle-corpus.ts` computes deterministic SHA-256 fingerprint IDs at build/validation time.
+- **Lazy loading (`scripts/vite-puzzle-plugin.ts` + `src/lib/catalog.ts`)**: `virtual:puzzle-index` exposes a compact eager index (`id`, `gameType`, `difficulty`, `title`) while `virtual:puzzles/<gameType>` emits one lazy dynamic-import chunk per game.
+- **Persistence (`src/lib/storage.ts`)**: One `localStorage` key per puzzle fingerprint (`mathBites.v1.p.<fingerprint>`), safe schema validation on read, DST-safe calendar-day streak calculation, cross-tab `storage` event sync, revision-guarded reset undo, and memory-only fallback if browser storage is unavailable.
 
 ## Solid 2.0 Rules (Do Not Write Solid 1.x or React)
 
-Read `web/node_modules/solid-js/CHEATSHEET.md` whenever touching `web/`. Solid 2.0 differs from Solid 1.x and React in ways that compiler and runtime diagnostics enforce:
+Read `node_modules/solid-js/CHEATSHEET.md` whenever touching `src/components/`. Solid 2.0 differs from Solid 1.x and React in ways that compiler and runtime diagnostics enforce:
 
 1. **Imports & JSX**:
-   - `tsconfig.json` must keep `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"`.
+   - `tsconfig.json` keeps `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"`.
    - Import `render` and `type JSX` from `"@solidjs/web"`.
-   - Import `createSignal`, `createMemo`, `createEffect`, `createStore`, `reconcile`, `createContext`, `useContext`, `Show`, `For`, `Switch`, `Match`, `Loading`, `Errored`, `onSettled`, `flush`, `refresh`, and `isPending` from `"solid-js"`. Subpaths `"solid-js/web"` and `"solid-js/store"` do not exist in Solid 2.0.
+   - Import `createSignal`, `createMemo`, `createEffect`, `createContext`, `useContext`, `Show`, `For`, `Switch`, `Match`, `onSettled`, `flush`, etc. from `"solid-js"`. Subpaths `"solid-js/web"` and `"solid-js/store"` do not exist in Solid 2.0.
 2. **Effects & Lifecycle**:
    - `createEffect` always takes **two** arguments: `createEffect(() => compute(), (value) => apply(value))`. Never read reactive signals inside the effect callback (`[STRICT_READ_UNTRACKED]`). Prefer derived functions or `createMemo` over syncing signals in an effect.
    - Use `onSettled(() => { ...; return () => cleanup(); })` for DOM mount and cleanup (`onMount` and `onCleanup` are removed).
 3. **Context, Props, and HTML Attributes**:
-   - Render context directly as `<AuthContext value={store}>` (`<AuthContext.Provider>` is removed).
-   - Never destructure `props` in component parameters (`function Card(props: Props)` -> `props.title`). Pass values, not signal accessors (`<Card title={title()} />`).
+   - Render context directly as `<ToastContext value={store}>` (no `.Provider`).
+   - Never destructure `props` in component parameters (`function Card(props: Props)` -> `props.title`). Pass values, not signal accessors.
    - Conditional classes use `class={["base", { active: isSelected() }]}` (`classList` is removed).
-   - Use standard lowercase HTML attribute names (`for`, `class`, `minlength`, `maxlength`, `autocomplete`), not React camelCase (`htmlFor`, `className`, `minLength`, `maxLength`).
+   - Use standard lowercase HTML attribute names (`for`, `class`, `minlength`, `maxlength`, `autocomplete`).
 4. **Testing Reactivity**:
-   - Signal and store writes flush on a microtask. In synchronous Vitest assertions, call `flush()` from `"solid-js"` after dispatching events or updating signals before inspecting the DOM.
+   - Signal writes flush on a microtask. In synchronous Vitest assertions, call `flush()` from `"solid-js"` after dispatching events or updating signals before inspecting the DOM.
 
-## ADHD-Friendly UI & Theme Rules
+## UI, Theme & Subpath Hosting Rules
 
-- **One job per view**: Keep primary screens calm and scannable. Put secondary details, long configuration, and setup controls inside progressive disclosures (`<details>` or drawers) rather than showing everything at once.
-- **DaisyUI 5 + semantic theme tokens**: Configure DaisyUI 5 themes (`light` and `dark`, with `themes: false` so stock themes do not shadow custom tokens) and semantic `@theme` tokens in `web/src/themes.css`, and keep only minimal `@layer base` / `@layer utilities` recipes in `web/src/app.css` (override DaisyUI component default variables inside `@layer utilities { @layer daisyui.l1.l2.l3 { ... } }` so modifiers and utilities still win). Use DaisyUI component classes and semantic Tailwind utilities (`bg-base-100`, `text-muted`, etc.); never hardcode hex palettes or `dark:` color patches inside components.
-- **Zero-FOUC theme switching**: `web/public/theme.js` owns `window.appTheme` (`system`, `light`, `dark`); UI controls call `window.appTheme` instead of duplicating `localStorage` logic.
+- **One job per view**: Keep primary screens calm and scannable; put secondary rules/details in `<details>` disclosures.
+- **DaisyUI 5 + semantic tokens**: Configure themes and per-game dark palettes in `src/themes.css` (`themes: false` so stock themes do not shadow custom tokens) and keep recipes minimal in `src/app.css`. Never hardcode hex palettes or `dark:` patches inside components.
+- **Zero-FOUC theme switching**: `public/theme.js` owns `window.appTheme` (`system`, `light`, `dark`) and loads blocking in `<head>` via `%BASE_URL%theme.js`.
+- **GitHub Pages subpath compatibility**: `vite.config.ts` sets `base: process.env.VITE_BASE ?? "/"`. Keep `index.html` asset URLs using `%BASE_URL%`, `public/manifest.webmanifest` using relative `./` URLs (without a root `"id"`), and runtime public asset paths using `${import.meta.env.BASE_URL}`.
 
-## Commit-First Mutations & Compensating Undo
+## Authoring & Validating Puzzles
 
-- **Commit first, never delay submission**: Send every mutation to the HTTP API immediately and call `useToast().showToast(message, undo)` (from `web/src/components/UndoToast.tsx`, already wired into `AppShell`) only after a confirmed `2xx` response. Never hold a write in a client-side `setTimeout` behind an undo toast - closing a browser tab or installed PWA must never drop a user action. Toast expiry, dismissal, or replacement removes the UI undo affordance only; it never commits or rolls back state.
-- **Soft-delete + restore for destructive actions**: Model user-recoverable deletes with a nullable `deleted_at TIMESTAMPTZ` column (excluded with `WHERE deleted_at IS NULL` in active queries) and a compensating `POST /api/<resource>/{id}/restore` endpoint.
-- **Optimistic concurrency on undo**: Capture the confirmed mutation response's `updatedAt` string verbatim (never re-format through `new Date(...).toISOString()`, which truncates PostgreSQL microseconds) and send it as `expectedUpdatedAt` on compensating undo requests so Undo returns `409 Conflict` instead of overwriting concurrent edits from another tab or MCP.
-- **Compensating callback contract**: `openapi-fetch` resolves rather than throws on non-`2xx` responses, so inspect `error` inside the `undo` callback and return `false` or throw `new Error(error.error)` on failure; on `2xx`, reconcile or reload local UI state before returning.
-- **Irreversible security actions**: Keep credential and session revocations (such as personal access token revocation in `SettingsView` and sign-out) immediate and non-undoable.
+- Append new puzzles to `puzzles/<game_type>.json` as `{ difficulty, title?, authorNote?, tags?, puzzleData, solutionData }`. Do not add an `id` or `gameType` field.
+- Always run `bun run validate puzzles/<game_type>.json` (or `bun run validate --json ...`) after editing puzzle files; every puzzle must pass mathematical verification, uniqueness solving (for `mini_sudoku`, `kenken`, `crossmath`, and `no_touch`), and corpus-wide duplicate-fingerprint checks.
+- Note: `scripts/vite-puzzle-plugin.ts`, `scripts/puzzle-corpus.ts`, and `src/puzzles/*.ts` use explicit `.ts` extensions on relative imports so Vite 8's native config loader runs without warnings.
 
 ## Commands
 
-- `make migration NAME=<snake_case>` - create a new UTC-timestamped SQL migration in `migrations/`.
-- `make icons ICON=path/to/icon.png` - regenerate `web/public/icon-192.png` and `web/public/icon-512.png` from a square PNG (`>= 512x512`).
-- `make setup` - install frontend dependencies, copy `.env` if absent, and build `web/build`.
-- `make dev` - start the Rust API server on `:8080` and Vite HMR on `:5173`.
-- `make spec` - regenerate `docs/openapi.json` and `web/src/lib/api/schema.d.ts`.
-- `make check` - run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and frontend `tsc --noEmit`.
-- `make test` - run Rust unit + integration tests (`TEST_DATABASE_URL` enables Postgres tests) and frontend Vitest tests.
-- `make install-mcp` / `make mcp-token` / `make mcp-config` - install and configure `math-bites-mcp` for local `stdio` MCP clients.
+- `bun install --frozen-lockfile` - install dependencies.
+- `bun run dev` (`make dev`) - start Vite dev server on `:5173`.
+- `bun run check` (`make check`) - TypeScript typecheck (`tsc --noEmit`).
+- `bun run test` (`make test`) - Vitest suite (`src/` and `scripts/`).
+- `bun run validate` (`make validate`) - validate all puzzles in `puzzles/` (`--staged` for git index blobs, `--json` for structured output, or pass specific file paths).
+- `bun run build` (`make build`) - build static PWA into `build/`.
+- `bun run setup-hooks` (`make hooks`) - enable `.githooks/pre-commit` (refuses to overwrite an existing custom `core.hooksPath`).
+- `make icons ICON=path/to/icon.png` - regenerate `public/icon-192.png` and `public/icon-512.png`.
