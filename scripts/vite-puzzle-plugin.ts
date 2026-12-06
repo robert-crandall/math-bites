@@ -38,7 +38,15 @@ export function puzzleCorpusPlugin(puzzlesDir: string = resolvePuzzlesDir()): Pl
     configureServer(server) {
       server.watcher.add(normalizedDir);
       server.watcher.on("change", (changedPath) => {
-        if (!resolve(changedPath).startsWith(normalizedDir)) return;
+        const abs = resolve(changedPath);
+        const name = abs.slice(normalizedDir.length + 1);
+        if (
+          resolve(normalizedDir, name) !== abs ||
+          !name.endsWith(".json") ||
+          !isGameType(name.slice(0, -5))
+        ) {
+          return;
+        }
         const idxMod = server.moduleGraph.getModuleById(RESOLVED_INDEX_ID);
         if (idxMod) server.moduleGraph.invalidateModule(idxMod);
         for (const mod of server.moduleGraph.idToModuleMap.values()) {

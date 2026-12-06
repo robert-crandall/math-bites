@@ -143,7 +143,7 @@ export function validateFilesOnDisk(
     const canonicalNames = new Set(ALL_GAME_TYPES.map((gt) => `${gt}.json`));
     const entries = readdirSync(puzzlesDir, { recursive: true, withFileTypes: true });
     for (const ent of entries) {
-      if (ent.isDirectory()) continue;
+      if (ent.isDirectory() || ent.name.startsWith(".") || ent.name.endsWith("~")) continue;
       const fullPath = resolve(ent.parentPath, ent.name);
       const relFromPuzzles = relative(puzzlesDir, fullPath).replaceAll("\\", "/");
       if (!canonicalNames.has(relFromPuzzles)) {
@@ -267,6 +267,20 @@ export function validateStagedIndex(cwd: string): ValidationReport {
   ])
     .split("\0")
     .filter(Boolean);
+  unstagedCodePaths.push(
+    ...gitStdout(repoRoot, [
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "-z",
+      "--",
+      "src/puzzles",
+      "scripts/puzzle-corpus.ts",
+      "scripts/validate-puzzles.ts",
+    ])
+      .split("\0")
+      .filter(isEngineOrValidatorPath),
+  );
   for (const unstaged of unstagedCodePaths) {
     errors.push({
       file: unstaged,
