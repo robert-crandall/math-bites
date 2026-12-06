@@ -874,7 +874,11 @@ describe("Math Bites gameplay flows", () => {
       retryBtn.click();
       await waitFor(() => {
         expect(playCall).toBe(4);
-        expect(host.textContent).toContain("✓ Saved");
+        expect(
+          Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Retry"),
+        ).toBeUndefined();
+        expect(host.querySelector("header")?.textContent).not.toContain("Saved");
+        expect(host.querySelector("header")?.textContent).not.toContain("Saving");
       });
     } finally {
       window.localStorage.removeItem("mathBites.difficulty");
@@ -1016,7 +1020,9 @@ describe("Math Bites gameplay flows", () => {
       .click();
 
     await waitFor(() => {
-      expect(host.textContent).toContain("✓ Saved");
+      expect(
+        Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Retry"),
+      ).toBeUndefined();
       expect(playPayloads[2]?.expectUnstarted).toBe(true);
     });
 
@@ -1051,7 +1057,9 @@ describe("Math Bites gameplay flows", () => {
       .click();
 
     await waitFor(() => {
-      expect(host.textContent).toContain("✓ Saved");
+      expect(
+        Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Retry"),
+      ).toBeUndefined();
       const last = playPayloads[playPayloads.length - 1] as {
         stateData?: { grid?: (number | null)[][] };
         expectedUpdatedAt?: string;
@@ -1196,7 +1204,9 @@ describe("Math Bites gameplay flows", () => {
       .click();
 
     await waitFor(() => {
-      expect(host.textContent).toContain("✓ Saved");
+      expect(
+        Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Retry"),
+      ).toBeUndefined();
       expect(playPayloads[2]?.expectedUpdatedAt).toBe("2026-11-30T00:20:01.000000Z");
     });
   });
@@ -1322,12 +1332,156 @@ describe("Math Bites gameplay flows", () => {
       .click();
 
     await waitFor(() => {
-      expect(host.textContent).toContain("✓ Saved");
+      expect(
+        Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Retry"),
+      ).toBeUndefined();
       expect(host.textContent).not.toContain("Signed in as a different account");
       expect(host.querySelector('a[href="/api/auth/reauth"]')).toBeNull();
       const saved = savedPayloads[0] as { stateData?: { grid?: (number | null)[][] } };
       expect(saved.stateData?.grid?.[0]?.[1]).toBe(2);
     });
+  });
+
+  it("autosaves quietly without Saving or Saved header status while keeping Retry for failed saves", async () => {
+    const sess = makeSudokuSession("99999999-9999-9999-9999-999999999999");
+    const overview: OverviewResponse = {
+      stats: { currentStreak: 0, bestStreak: 0, solvedToday: 0, totalSolved: 0 },
+      inventory: [
+        { gameType: "mini_sudoku", difficulty: "easy", total: 1, unsolved: 1, inProgress: 0, solved: 0 },
+      ],
+      resumePuzzle: sess.puzzle,
+    };
+
+    let playCount = 0;
+    let resolveFirstSave = null as ((res: Response) => void) | null;
+    let resolveRetrySave = null as ((res: Response) => void) | null;
+    let serverSess = sess;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const req = input instanceof Request ? input : new Request(String(input), init);
+      const url = new URL(req.url);
+      const method = req.method.toUpperCase();
+
+      if (url.pathname === "/api/app") {
+        return jsonResponse({ registrationOpen: false, cloudflareAccessEnabled: false });
+      }
+      if (url.pathname === "/api/auth/me") {
+        return jsonResponse(TEST_USER);
+      }
+      if (url.pathname === "/api/overview") {
+        return jsonResponse(overview);
+      }
+      if (url.pathname === `/api/puzzles/${sess.puzzle.id}` && method === "GET") {
+        return jsonResponse(serverSess);
+      }
+      if (url.pathname === `/api/puzzles/${sess.puzzle.id}/play` && method === "POST") {
+        const body = (await req.json()) as { stateData?: unknown };
+        playCount += 1;
+        if (playCount === 1) {
+          serverSess = {
+            ...serverSess,
+            progress: {
+              ...serverSess.progress,
+              stateData: body.stateData,
+              updatedAt: "2026-11-30T00:40:01.000000Z",
+            },
+          };
+          return new Promise<Response>((resolve) => {
+            resolveFirstSave = resolve;
+          });
+        }
+        if (playCount === 2) {
+          throw new TypeError("offline");
+        }
+        serverSess = {
+          ...serverSess,
+          progress: {
+            ...serverSess.progress,
+            stateData: body.stateData,
+            updatedAt: "2026-11-30T00:40:02.000000Z",
+          },
+        };
+        return new Promise<Response>((resolve) => {
+          resolveRetrySave = resolve;
+        });
+      }
+      return jsonResponse({ error: `unhandled ${method} ${url.pathname}` }, 404);
+    });
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    dispose = render(
+      () => (
+        <AuthProvider>
+          <AppShell user={TEST_USER} />
+        </AuthProvider>
+      ),
+      host,
+    );
+
+    await waitFor(() => {
+      expect(host.textContent).toContain("Resume in progress");
+    });
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.includes("Resume in progress"))!
+      .click();
+
+    await waitFor(() => {
+      expect(host.querySelector('[aria-label="4 by 4 Mini Sudoku board"]')).not.toBeNull();
+    });
+
+    const headerText = () => host.querySelector("header")?.textContent ?? "";
+    const retryButton = () =>
+      Array.from(host.querySelectorAll("header button")).find(
+        (b) => b.textContent?.trim() === "Retry",
+      ) as HTMLButtonElement | undefined;
+
+    // 1. In-flight autosave shows neither Saving nor Saved nor Retry.
+    (host.querySelector('button[aria-label="Row 1 column 2 empty"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(resolveFirstSave).not.toBeNull();
+    });
+    expect(headerText()).not.toContain("Saving");
+    expect(headerText()).not.toContain("Saved");
+    expect(retryButton()).toBeUndefined();
+
+    // 2. Settled autosave still shows neither Saving nor Saved nor Retry.
+    resolveFirstSave!(jsonResponse(serverSess));
+    await new Promise((r) => setTimeout(r, 25));
+    flush();
+    expect(headerText()).not.toContain("Saving");
+    expect(headerText()).not.toContain("Saved");
+    expect(retryButton()).toBeUndefined();
+
+    // 3. Failed autosave surfaces an enabled Retry button in the header without Saving/Saved text.
+    (host.querySelector('button[aria-label="Row 1 column 3 empty"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Enter 3"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(retryButton()).toBeDefined();
+      expect(retryButton()?.disabled).toBe(false);
+    });
+    expect(headerText()).not.toContain("Saving");
+    expect(headerText()).not.toContain("Saved");
+
+    // 4. Clicking Retry disables it while in flight and clears it once the retry succeeds.
+    retryButton()!.click();
+    await waitFor(() => {
+      expect(resolveRetrySave).not.toBeNull();
+      expect(retryButton()?.disabled).toBe(true);
+    });
+    expect(headerText()).not.toContain("Saving");
+    expect(headerText()).not.toContain("Saved");
+
+    resolveRetrySave!(jsonResponse(serverSess));
+    await waitFor(() => {
+      expect(retryButton()).toBeUndefined();
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+    });
+    expect(headerText()).not.toContain("Saving");
+    expect(headerText()).not.toContain("Saved");
   });
 
   it("merges and undoes steps in DigitsBoard and tracks duplicate numbers in Make1Board", () => {

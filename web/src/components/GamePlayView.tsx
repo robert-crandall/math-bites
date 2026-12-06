@@ -60,7 +60,8 @@ export function GamePlayView(props: {
 }) {
   const toast = useToast();
   const [busy, setBusy] = createSignal(false);
-  const [saveState, setSaveState] = createSignal<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveFailed, setSaveFailed] = createSignal(false);
+  const [saveBusy, setSaveBusy] = createSignal(false);
   const [actionError, setActionError] = createSignal<string | null>(null);
   const [hintNote, setHintNote] = createSignal<string | null>(null);
   const [wrongCells, setWrongCells] = createSignal<Set<string>>(new Set());
@@ -124,12 +125,12 @@ export function GamePlayView(props: {
           generation: saveGeneration,
           draft,
         };
-        setSaveState("error");
+        setSaveFailed(true);
         setActionError("Unsaved changes - tap Retry to save");
       } else {
         lastAck = { puzzleId, updatedAt: props.session.progress.updatedAt ?? null };
         lastFailedSave = null;
-        setSaveState("idle");
+        setSaveFailed(false);
         setActionError(null);
       }
     },
@@ -298,12 +299,12 @@ export function GamePlayView(props: {
     if (!pendingSave) return Promise.resolve(true);
 
     saveQueuePromise = (async () => {
-      while (pendingSave) {
-        const next = pendingSave;
-        pendingSave = null;
-        saveInFlight = true;
-        if (!disposed) setSaveState("saving");
-        try {
+      saveInFlight = true;
+      if (!disposed) setSaveBusy(true);
+      try {
+        while (pendingSave) {
+          const next = pendingSave;
+          pendingSave = null;
           next.draft.expectedUpdatedAt = currentAckToken(next.puzzleId);
           const updated = await sendPlay(
             next.puzzleId,
@@ -317,7 +318,7 @@ export function GamePlayView(props: {
             // Preserve the newest unsaved edit for explicit Retry unless a 409 reconcile superseded it.
             lastFailedSave = pendingSave ?? (next.generation === saveGeneration ? next : null);
             pendingSave = null;
-            if (!disposed) setSaveState(lastFailedSave ? "error" : "idle");
+            if (!disposed) setSaveFailed(lastFailedSave !== null);
             return false;
           }
           props.onUnsavedChange?.(next.puzzleId, null, next.draft);
@@ -325,12 +326,13 @@ export function GamePlayView(props: {
           if (updated.progress.status === "solved" || updated.progress.status === "given_up") {
             break;
           }
-        } finally {
-          saveInFlight = false;
         }
+        if (!disposed) setSaveFailed(false);
+        return true;
+      } finally {
+        saveInFlight = false;
+        if (!disposed) setSaveBusy(false);
       }
-      if (!disposed) setSaveState("saved");
-      return true;
     })();
     props.onTrackSave?.(saveQueuePromise);
     return saveQueuePromise;
@@ -374,7 +376,6 @@ export function GamePlayView(props: {
         guess,
         guessIndex,
       });
-      if (updated) setSaveState("saved");
       return updated !== null;
     } finally {
       setBusy(false);
@@ -395,7 +396,6 @@ export function GamePlayView(props: {
         start,
         end,
       });
-      if (updated) setSaveState("saved");
       return updated !== null;
     } finally {
       setBusy(false);
@@ -437,7 +437,6 @@ export function GamePlayView(props: {
       const updated = await sendPlay(props.session.puzzle.id, { action: "hint" });
       if (updated) {
         setWrongCells(new Set<string>());
-        setSaveState("saved");
         if (updated.hintMessage) {
           setHintNote(updated.hintMessage);
         }
@@ -458,7 +457,6 @@ export function GamePlayView(props: {
       if (updated) {
         setWrongCells(new Set<string>());
         setHintNote(null);
-        setSaveState("saved");
         const prev = updated.previousStateData;
         const token = updated.progress.updatedAt;
         if (prev && token && !disposed && props.session.puzzle.id === puzzleId) {
@@ -489,7 +487,6 @@ export function GamePlayView(props: {
               if (!disposed && props.session.puzzle.id === puzzleId) {
                 lastAck = { puzzleId, updatedAt: res.data.progress.updatedAt ?? null };
                 saveGeneration += 1;
-                setSaveState("saved");
                 props.onUpdateSession(res.data);
               }
             } finally {
@@ -585,18 +582,11 @@ export function GamePlayView(props: {
             </Show>
           </div>
 
-          <div class="w-16 text-right flex justify-end items-center gap-1">
-            <span role="status" aria-live="polite" aria-atomic="true">
-              <Show when={saveState() === "saving"}>
-                <span class="text-[11px] text-muted">Saving</span>
-              </Show>
-              <Show when={saveState() === "saved"}>
-                <span class="text-[11px] text-success font-medium">✓ Saved</span>
-              </Show>
-            </span>
-            <Show when={saveState() === "error"}>
+          <div class="w-16 flex justify-end items-center">
+            <Show when={saveFailed()}>
               <button
                 type="button"
+                disabled={saveBusy() || busy()}
                 class="btn btn-xs btn-error btn-soft px-1.5"
                 onClick={() => void flushSaveQueue()}
               >
