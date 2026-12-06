@@ -2446,6 +2446,12 @@ describe("Math Bites gameplay flows", () => {
           }
           return jsonResponse(nextSess);
         }
+        if (body.action === "check") {
+          return jsonResponse({
+            ...serverSess,
+            wrongCells: ["1,0"],
+          });
+        }
         if (body.action === "reset") {
           const prev = serverSess.progress.stateData;
           serverSess = {
@@ -2518,6 +2524,45 @@ describe("Math Bites gameplay flows", () => {
       expect((playPayloads[1] as { stateData: { notes: Record<string, number[]> } }).stateData.notes).toEqual({
         "0,1": [2, 3],
       });
+    });
+
+    // Check marks (1,0) wrong; jotting a note on (0,2) preserves that Check highlight,
+    // while placing a final digit clears it.
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.trim() === "Check")!
+      .click();
+    await waitFor(() => {
+      expect(
+        host
+          .querySelector('button[aria-label="Row 2 column 1 empty"]')
+          ?.className.includes("bg-error/20"),
+      ).toBe(true);
+    });
+    (host.querySelector('button[aria-label="Row 1 column 3 empty"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Enter 4"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(
+        host.querySelector('button[aria-label="Row 1 column 3 empty, notes 4"]'),
+      ).not.toBeNull();
+    });
+    expect(
+      host
+        .querySelector('button[aria-label="Row 2 column 1 empty"]')
+        ?.className.includes("bg-error/20"),
+    ).toBe(true);
+
+    // Turning Notes off and placing a final digit clears the Check highlight.
+    (host.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Enter 3"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(host.querySelector('button[aria-label="Row 1 column 3 value 3"]')).not.toBeNull();
+      expect(
+        host
+          .querySelector('button[aria-label="Row 2 column 1 empty"]')
+          ?.className.includes("bg-error/20"),
+      ).toBe(false);
     });
 
     // Reset clears notes and shows UndoToast; clicking Undo restores [2, 3] with exact token.

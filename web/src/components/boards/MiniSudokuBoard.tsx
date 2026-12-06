@@ -8,7 +8,7 @@ export function MiniSudokuBoard(props: {
   state: MiniSudokuState;
   wrongCells: Set<string>;
   disabled: boolean;
-  onChangeState: (next: MiniSudokuState) => void;
+  onChangeState: (next: MiniSudokuState, opts?: { preserveFeedback?: boolean }) => void;
 }) {
   const [selected, setSelected] = createSignal<[number, number] | null>(null);
   const [pencilMode, setPencilMode] = createSignal(false);
@@ -47,6 +47,7 @@ export function MiniSudokuBoard(props: {
       const nextNotes = toggleCellNote(props.state.notes, key, digit);
       props.onChangeState(
         nextNotes ? { grid: props.state.grid, notes: nextNotes } : { grid: props.state.grid },
+        { preserveFeedback: true },
       );
       return;
     }
@@ -73,7 +74,10 @@ export function MiniSudokuBoard(props: {
         )
       : props.state.grid;
     const nextNotes = clearCellNotes(props.state.notes, key);
-    props.onChangeState(nextNotes ? { grid: nextGrid, notes: nextNotes } : { grid: nextGrid });
+    props.onChangeState(
+      nextNotes ? { grid: nextGrid, notes: nextNotes } : { grid: nextGrid },
+      hasVal ? undefined : { preserveFeedback: true },
+    );
   }
 
   const indices = () => Array.from({ length: size() }, (_, i) => i);

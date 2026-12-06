@@ -8,7 +8,7 @@ export function NoTouchBoard(props: {
   state: NoTouchState;
   wrongCells: Set<string>;
   disabled: boolean;
-  onChangeState: (next: NoTouchState) => void;
+  onChangeState: (next: NoTouchState, opts?: { preserveFeedback?: boolean }) => void;
 }) {
   const [selectedNode, setSelectedNode] = createSignal<number | null>(null);
   const [pencilMode, setPencilMode] = createSignal(false);
@@ -70,6 +70,7 @@ export function NoTouchBoard(props: {
       const nextNotes = toggleCellNote(props.state.notes, key, digit);
       props.onChangeState(
         nextNotes ? { values: props.state.values, notes: nextNotes } : { values: props.state.values },
+        { preserveFeedback: true },
       );
       return;
     }
@@ -98,7 +99,10 @@ export function NoTouchBoard(props: {
     const nextValues = hasVal ? props.state.values.slice() : props.state.values;
     if (hasVal) nextValues[id] = null;
     const nextNotes = clearCellNotes(props.state.notes, key);
-    props.onChangeState(nextNotes ? { values: nextValues, notes: nextNotes } : { values: nextValues });
+    props.onChangeState(
+      nextNotes ? { values: nextValues, notes: nextNotes } : { values: nextValues },
+      hasVal ? undefined : { preserveFeedback: true },
+    );
   }
 
   function edgeIsConflict(u: number, v: number): boolean {
