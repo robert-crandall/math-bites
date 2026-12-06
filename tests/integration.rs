@@ -2878,5 +2878,176 @@ async fn ensure_seeded_refreshes_unplayed_eqsearch_seeds_and_preserves_progress(
     assert_eq!(step2["progress"]["status"], "solved");
     assert!(step2["solution"].is_object());
 
+    // 7. Overlapping play and refresh lock serialization (two independent connections).
+    // (a) First play holds FOR SHARE before inserting progress: ensure_seeded must wait for play
+    //     to commit, then see the committed progress row and preserve the legacy definition.
+    let easy1_new_row: (Value, Value, String) =
+        sqlx::query_as("SELECT puzzle_data, solution_data, fingerprint FROM puzzles WHERE id = $1")
+            .bind(easy1_id)
+            .fetch_one(&tdb.pool)
+            .await
+            .unwrap();
+    reset_to_legacy(
+        "seed-eqsearch-easy-1",
+        legacy_easy_1_puzzle.clone(),
+        legacy_easy_1_solution.clone(),
+        "Legacy easy-1 lock test",
+        "legacy-fp-eqsearch-easy-1-lock",
+    )
+    .await;
+
+    let mut play_tx = tdb.pool.begin().await.unwrap();
+    let play_pid: i32 =
+        sqlx::query_scalar("SELECT pg_backend_pid() FROM puzzles WHERE id = $1 FOR SHARE")
+            .bind(easy1_id)
+            .fetch_one(&mut *play_tx)
+            .await
+            .unwrap();
+
+    let refresh_pool = tdb.pool.clone();
+    let mut refresh_task =
+        tokio::spawn(async move { app::seeds::ensure_seeded(&refresh_pool).await });
+
+    // Wait deterministically until ensure_seeded blocks on play_tx's FOR SHARE row lock.
+    let mut refresh_blocked = false;
+    for _ in 0..100 {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                 SELECT 1 FROM pg_stat_activity
+                 WHERE $1 = ANY(pg_blocking_pids(pid))
+             )",
+        )
+        .bind(play_pid)
+        .fetch_one(&tdb.pool)
+        .await
+        .unwrap();
+        if waiting {
+            refresh_blocked = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(
+        refresh_blocked,
+        "ensure_seeded must block on play_puzzle's FOR SHARE lock"
+    );
+    assert!(
+        !refresh_task.is_finished(),
+        "ensure_seeded must not finish before play_tx commits"
+    );
+
+    sqlx::query(
+        "INSERT INTO puzzle_progress (user_id, puzzle_id, status, state_data)
+         VALUES ($1, $2, 'in_progress', $3)",
+    )
+    .bind(user_a)
+    .bind(easy1_id)
+    .bind(json!({
+        "found": [{ "text": "3+4=7", "start": [0, 0], "end": [0, 4] }],
+        "hintedStarts": []
+    }))
+    .execute(&mut *play_tx)
+    .await
+    .unwrap();
+    play_tx.commit().await.unwrap();
+
+    let refresh_res = tokio::time::timeout(Duration::from_secs(5), &mut refresh_task)
+        .await
+        .expect("ensure_seeded should unblock after play_tx commits")
+        .unwrap()
+        .unwrap();
+    assert_eq!(refresh_res, 0);
+
+    let easy1_fp_after_race: String =
+        sqlx::query_scalar("SELECT fingerprint FROM puzzles WHERE id = $1")
+            .bind(easy1_id)
+            .fetch_one(&tdb.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        easy1_fp_after_race, "legacy-fp-eqsearch-easy-1-lock",
+        "ensure_seeded must recheck puzzle_progress after lock acquisition and keep legacy grid"
+    );
+
+    // (b) Refresh holds FOR UPDATE first: concurrent play_puzzle must block until refresh commits,
+    //     then read the refreshed layout and accept a move valid only on the new grid.
+    sqlx::query("DELETE FROM puzzle_progress WHERE puzzle_id = $1")
+        .bind(easy1_id)
+        .execute(&tdb.pool)
+        .await
+        .unwrap();
+
+    let mut refresh_tx = tdb.pool.begin().await.unwrap();
+    let refresh_pid: i32 =
+        sqlx::query_scalar("SELECT pg_backend_pid() FROM puzzles WHERE id = $1 FOR UPDATE")
+            .bind(easy1_id)
+            .fetch_one(&mut *refresh_tx)
+            .await
+            .unwrap();
+
+    // Update the row inside refresh_tx (uncommitted) while holding FOR UPDATE, then verify
+    // play_puzzle blocks until commit and reads the refreshed grid.
+    sqlx::query(
+        "UPDATE puzzles SET puzzle_data = $2, solution_data = $3, fingerprint = $4 WHERE id = $1",
+    )
+    .bind(easy1_id)
+    .bind(&easy1_new_row.0)
+    .bind(&easy1_new_row.1)
+    .bind(&easy1_new_row.2)
+    .execute(&mut *refresh_tx)
+    .await
+    .unwrap();
+
+    let play_client = client_a.clone();
+    let play_url = format!("{base_url}/api/puzzles/{easy1_id}/play");
+    let mut play_task = tokio::spawn(async move {
+        play_client
+            .post(&play_url)
+            .json(&json!({ "action": "select_line", "start": [2, 0], "end": [2, 4] }))
+            .send()
+            .await
+            .unwrap()
+    });
+
+    let mut play_blocked = false;
+    for _ in 0..100 {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                 SELECT 1 FROM pg_stat_activity
+                 WHERE $1 = ANY(pg_blocking_pids(pid))
+             )",
+        )
+        .bind(refresh_pid)
+        .fetch_one(&tdb.pool)
+        .await
+        .unwrap();
+        if waiting {
+            play_blocked = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(
+        play_blocked,
+        "play_puzzle must block on refresh's FOR UPDATE lock"
+    );
+    assert!(
+        !play_task.is_finished(),
+        "play_puzzle must not read the stale row while refresh holds FOR UPDATE"
+    );
+
+    refresh_tx.commit().await.unwrap();
+
+    let play_resp = tokio::time::timeout(Duration::from_secs(5), &mut play_task)
+        .await
+        .expect("play_puzzle should unblock after refresh commits")
+        .unwrap();
+    assert_eq!(play_resp.status(), StatusCode::OK);
+    let play_body: Value = play_resp.json().await.unwrap();
+    assert_eq!(
+        play_body["progress"]["stateData"]["found"][0]["text"],
+        "4+3=7"
+    );
+
     tdb.teardown().await;
 }
