@@ -193,6 +193,8 @@ export function GamePlayView(props: {
         }
         if (!disposed && props.session.puzzle.id === puzzleId) {
           saveGeneration += 1;
+          setWrongCells(new Set<string>());
+          setHintNote(null);
           props.onUpdateSession(data);
         }
         return true;

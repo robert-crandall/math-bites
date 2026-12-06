@@ -180,7 +180,10 @@ export function NoTouchBoard(props: {
                           : "bg-base-100 border-base-300 text-muted",
                 ]}
                 aria-label={`Node ${node.id + 1}${val() != null ? ` value ${val()}` : ` empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isGiven() ? " given" : ""}; connected to nodes ${props.puzzle.edges.flatMap(([u, v]) => (u === node.id ? [v + 1] : v === node.id ? [u + 1] : [])).join(", ")}`}
-                onClick={() => setSelectedNode(node.id)}
+                onClick={(e) => {
+                  e.currentTarget.focus({ preventScroll: true });
+                  setSelectedNode(node.id);
+                }}
               >
                 <Show
                   when={val() != null}

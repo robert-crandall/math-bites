@@ -153,7 +153,10 @@ export function KenKenBoard(props: {
                             : "bg-base-100 text-base-content",
                     ]}
                     aria-label={`Row ${r + 1} column ${c + 1}${cageObj() ? `, cage ${cageId() + 1} target ${cageObj()?.target}${cageObj()?.op === "=" ? "" : ` ${formatMathSymbol(cageObj()?.op ?? "")}`}` : ""}${val() != null ? `, value ${val()}` : `, empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isFixed() ? ", fixed" : ""}`}
-                    onClick={() => setSelected([r, c])}
+                    onClick={(e) => {
+                      e.currentTarget.focus({ preventScroll: true });
+                      setSelected([r, c]);
+                    }}
                   >
                     <Show when={label()}>
                       {(lbl) => (

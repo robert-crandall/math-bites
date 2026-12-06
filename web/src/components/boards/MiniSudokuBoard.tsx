@@ -130,7 +130,10 @@ export function MiniSudokuBoard(props: {
                               : "bg-base-100 text-primary",
                     ]}
                     aria-label={`Row ${r + 1} column ${c + 1}${val() != null ? ` value ${val()}` : ` empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isGiven() ? " given" : ""}`}
-                    onClick={() => selectCell(r, c)}
+                    onClick={(e) => {
+                      e.currentTarget.focus({ preventScroll: true });
+                      selectCell(r, c);
+                    }}
                   >
                     <Show
                       when={val() != null}

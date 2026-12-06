@@ -2186,23 +2186,48 @@ describe("Math Bites gameplay flows", () => {
 
     const notesToggle = () => sHost.querySelector('button[aria-pressed]') as HTMLButtonElement;
     expect(notesToggle().getAttribute("aria-pressed")).toBe("false");
+    // In placement mode, digit buttons omit aria-pressed.
+    expect(
+      sHost.querySelector('button[aria-label="Enter 2"]')?.getAttribute("aria-pressed"),
+    ).toBeNull();
 
-    // Select (0,1), toggle Notes on via keyboard 'p', toggle candidates 3 then 2, ignore held repeat.
-    (sHost.querySelector('button[aria-label="Row 1 column 2 empty"]') as HTMLButtonElement).click();
+    // Select (0,1), toggle Notes on via keyboard 'p' on focused cell, toggle candidates 3 then 2, ignore held repeat.
+    const cell01 = () =>
+      sHost.querySelector('button[aria-label^="Row 1 column 2"]') as HTMLButtonElement;
+    cell01().click();
     flush();
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true }));
+    expect(document.activeElement).toBe(cell01());
+    cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true }));
     flush();
     expect(notesToggle().getAttribute("aria-pressed")).toBe("true");
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true }));
+    cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true }));
     flush();
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "3", repeat: true, bubbles: true }));
+    cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "3", repeat: true, bubbles: true }));
     flush();
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
+    cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
     flush();
     expect(sudokuState().notes).toEqual({ "0,1": [2, 3] });
     expect(
       sHost.querySelector('button[aria-label="Row 1 column 2 empty, notes 2 3"]'),
     ).not.toBeNull();
+    // In Notes mode, digit buttons expose pressed state for active candidates.
+    expect(
+      sHost.querySelector('button[aria-label="Enter 2"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      sHost.querySelector('button[aria-label="Enter 4"]')?.getAttribute("aria-pressed"),
+    ).toBe("false");
+
+    // Shortcuts must NOT fire when focus is outside the board/keypad (WCAG 2.1.4).
+    const outsideBtn = document.createElement("button");
+    document.body.appendChild(outsideBtn);
+    const emitsBeforeOutside = sudokuEmitCount;
+    outsideBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "4", bubbles: true }));
+    outsideBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true }));
+    flush();
+    expect(sudokuEmitCount).toBe(emitsBeforeOutside);
+    expect(notesToggle().getAttribute("aria-pressed")).toBe("true");
+    outsideBtn.remove();
 
     // Add note on (0,2), then toggle off '2' on (0,1) via keypad click.
     (sHost.querySelector('button[aria-label="Row 1 column 3 empty"]') as HTMLButtonElement).click();
@@ -2219,9 +2244,9 @@ describe("Math Bites gameplay flows", () => {
     flush();
     expect(sudokuState().notes).toEqual({ "0,1": [3], "0,2": [4] });
 
-    // Typing inside an input element must not mutate the board.
+    // Typing inside an input element inside the board container must not mutate the board.
     const input = document.createElement("input");
-    sHost.appendChild(input);
+    sHost.firstElementChild!.appendChild(input);
     const emitsBeforeInput = sudokuEmitCount;
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
     flush();
@@ -2232,6 +2257,9 @@ describe("Math Bites gameplay flows", () => {
     notesToggle().click();
     flush();
     expect(notesToggle().getAttribute("aria-pressed")).toBe("false");
+    expect(
+      sHost.querySelector('button[aria-label="Enter 2"]')?.getAttribute("aria-pressed"),
+    ).toBeNull();
     (sHost.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
     flush();
     expect(sudokuState().grid[0][1]).toBe(2);
@@ -2247,26 +2275,28 @@ describe("Math Bites gameplay flows", () => {
     expect(sudokuState().grid[0][1]).toBe(2);
 
     // Backspace on (0,2) clears notes and omits `notes` when empty; second Backspace is a no-op.
-    (
-      sHost.querySelector('button[aria-label="Row 1 column 3 empty, notes 4"]') as HTMLButtonElement
-    ).click();
+    const cell02 = sHost.querySelector(
+      'button[aria-label="Row 1 column 3 empty, notes 4"]',
+    ) as HTMLButtonElement;
+    cell02.click();
     flush();
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+    cell02.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
     flush();
     expect(sudokuState().notes).toBeUndefined();
     expect(sHost.querySelector('button[aria-label="Row 1 column 3 empty"]')).not.toBeNull();
     const emitsAfterClear = sudokuEmitCount;
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+    cell02.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
     flush();
     expect(sudokuEmitCount).toBe(emitsAfterClear);
 
-    // Unmount cleans up window keydown listener.
+    // Unmount cleans up the board keydown listener.
+    const boardScope = sHost.firstElementChild!;
     d1();
-    sHost.remove();
     const emitsAfterUnmount = sudokuEmitCount;
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+    boardScope.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
     flush();
     expect(sudokuEmitCount).toBe(emitsAfterUnmount);
+    sHost.remove();
 
     // 2. KenKen: notes work on editable cells, ignore fixed '=' cages, and clear on final placement.
     const kkPuzzle: KenKenPuzzle = {
@@ -2407,6 +2437,7 @@ describe("Math Bites gameplay flows", () => {
 
     let serverSess = sess;
     let resolveFirstSave = null as ((res: Response) => void) | null;
+    let conflictNextNoteSave = false;
     const playPayloads: Record<string, unknown>[] = [];
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -2430,6 +2461,10 @@ describe("Math Bites gameplay flows", () => {
         const body = (await req.json()) as Record<string, unknown>;
         playPayloads.push(body);
         if (body.action === "save_state") {
+          if (conflictNextNoteSave) {
+            conflictNextNoteSave = false;
+            return jsonResponse({ error: "concurrent edit" }, 409);
+          }
           const nextSess: PlaySessionResponse = {
             ...serverSess,
             progress: {
@@ -2527,7 +2562,7 @@ describe("Math Bites gameplay flows", () => {
     });
 
     // Check marks (1,0) wrong; jotting a note on (0,2) preserves that Check highlight,
-    // while placing a final digit clears it.
+    // while a 409 conflict refresh clears stale Check highlights.
     Array.from(host.querySelectorAll("button"))
       .find((b) => b.textContent?.trim() === "Check")!
       .click();
@@ -2552,7 +2587,28 @@ describe("Math Bites gameplay flows", () => {
         ?.className.includes("bg-error/20"),
     ).toBe(true);
 
-    // Turning Notes off and placing a final digit clears the Check highlight.
+    // If another tab modified the board and a note-only save hits 409, conflict refresh clears wrongCells.
+    conflictNextNoteSave = true;
+    (host.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(
+        host
+          .querySelector('button[aria-label="Row 2 column 1 empty"]')
+          ?.className.includes("bg-error/20"),
+      ).toBe(false);
+    });
+
+    // Turning Notes off and placing a final digit also clears a Check highlight.
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.trim() === "Check")!
+      .click();
+    await waitFor(() => {
+      expect(
+        host
+          .querySelector('button[aria-label="Row 2 column 1 empty"]')
+          ?.className.includes("bg-error/20"),
+      ).toBe(true);
+    });
     (host.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
     flush();
     (host.querySelector('button[aria-label="Enter 3"]') as HTMLButtonElement).click();

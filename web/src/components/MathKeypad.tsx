@@ -42,8 +42,11 @@ export function DigitKeypad(props: {
   onClear: () => void;
 }) {
   const digits = () => Array.from({ length: props.max }, (_, i) => i + 1);
+  let rootEl: HTMLDivElement | undefined;
 
   onSettled(() => {
+    const scopeEl = rootEl?.parentElement ?? rootEl;
+    if (!scopeEl) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (props.disabled) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
@@ -72,12 +75,15 @@ export function DigitKeypad(props: {
         props.onTogglePencil();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    scopeEl.addEventListener("keydown", onKeyDown);
+    return () => scopeEl.removeEventListener("keydown", onKeyDown);
   });
 
   return (
     <div
+      ref={(el) => {
+        rootEl = el;
+      }}
       class="w-full max-w-md mx-auto pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       role="group"
       aria-label="Number keypad"
@@ -137,6 +143,7 @@ export function DigitKeypad(props: {
                         : "btn-outline bg-base-100",
                 ]}
                 aria-label={`Enter ${digit}`}
+                aria-pressed={props.pencilMode ? (isActiveNote() ? "true" : "false") : undefined}
                 onClick={() => props.onDigit(digit)}
               >
                 {digit}
