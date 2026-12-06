@@ -183,7 +183,39 @@ describe("all 8 games verification & gameplay", () => {
       }),
     ).toThrow(PlayError);
 
-    for (let idx = 0; idx < 4; idx += 1) {
+    // First guess matches '+', '=', '1' (slots 1, 3, 4) as green.
+    const [afterGuess, guessOut] = applyPlayAction("nerdle", p, s, st, {
+      action: "submit_guess",
+      guess: "5+6=11",
+      guessIndex: 0,
+    });
+    st = afterGuess;
+    expect(guessOut.status).toBe("in_progress");
+
+    // Hints skip green and previously revealed slots, revealing 0 ('9'), 2 ('8'), 5 ('7').
+    for (const [slot, ch] of [
+      ["0", "9"],
+      ["2", "8"],
+      ["5", "7"],
+    ] as const) {
+      const [hinted, hintOut] = applyPlayAction("nerdle", p, s, st, { action: "hint" });
+      st = hinted;
+      expect(hintOut.status).toBe("in_progress");
+      expect(hintOut.hintsDelta).toBe(1);
+      expect(hintOut.hintMessage).toBe(`Slot ${Number(slot) + 1} is '${ch}'`);
+      expect((st as { revealedHints: Record<string, string> }).revealedHints[slot]).toBe(ch);
+    }
+    expect((st as { revealedHints: Record<string, string> }).revealedHints).toEqual({
+      "0": "9",
+      "2": "8",
+      "5": "7",
+    });
+
+    expect(() => applyPlayAction("nerdle", p, s, st, { action: "hint" })).toThrow(
+      PlayError.badRequest("all slots are already revealed"),
+    );
+
+    for (let idx = 1; idx < 4; idx += 1) {
       const [next, out] = applyPlayAction("nerdle", p, s, st, {
         action: "submit_guess",
         guess: "5+6=11",
