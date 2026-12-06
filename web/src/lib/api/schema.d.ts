@@ -611,6 +611,10 @@ export interface components {
         };
         KenKenState: {
             grid: (number | null)[][];
+            /** @description Optional sparse map of `"r,c"` cell keys to sorted unique candidate note digits (`1..=size`). */
+            notes?: {
+                [key: string]: number[];
+            };
         };
         LifecycleRequest: {
             /** Format: date-time */
@@ -646,6 +650,10 @@ export interface components {
         };
         MiniSudokuState: {
             grid: (number | null)[][];
+            /** @description Optional sparse map of `"r,c"` cell keys to sorted unique candidate note digits (`1..=size`). */
+            notes?: {
+                [key: string]: number[];
+            };
         };
         NerdleGuessRow: {
             guess: string;
@@ -699,6 +707,10 @@ export interface components {
             values: number[];
         };
         NoTouchState: {
+            /** @description Optional sparse map of `"0".."8"` node keys to sorted unique candidate note digits (`1..=9`). */
+            notes?: {
+                [key: string]: number[];
+            };
             /** @description Length-9 array of currently placed digits (`null` = empty). */
             values: (number | null)[];
         };

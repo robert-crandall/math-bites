@@ -1,17 +1,19 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { KenKenPuzzle, KenKenState } from "../../lib/games";
-import { formatMathSymbol } from "../../lib/games";
-import { DigitKeypad } from "../MathKeypad";
+import { clearCellNotes, formatMathSymbol, toggleCellNote } from "../../lib/games";
+import { CellNotes, DigitKeypad } from "../MathKeypad";
 
 export function KenKenBoard(props: {
   puzzle: KenKenPuzzle;
   state: KenKenState;
   wrongCells: Set<string>;
   disabled: boolean;
-  onChangeState: (next: KenKenState) => void;
+  onChangeState: (next: KenKenState, opts?: { preserveFeedback?: boolean }) => void;
 }) {
   const [selected, setSelected] = createSignal<[number, number] | null>(null);
+  const [pencilMode, setPencilMode] = createSignal(false);
   const size = () => props.puzzle.size;
+  const notesMap = () => props.state.notes ?? {};
 
   const cageInfo = createMemo(() => {
     const n = props.puzzle.size;
@@ -39,16 +41,56 @@ export function KenKenBoard(props: {
     return { owner, labels, fixedCells };
   });
 
-  function placeDigit(digit: number | null) {
+  const selectedNotes = createMemo(() => {
+    const sel = selected();
+    if (!sel) return new Set<number>();
+    if (props.state.grid[sel[0]]?.[sel[1]] != null) return new Set<number>();
+    return new Set(notesMap()[`${sel[0]},${sel[1]}`] ?? []);
+  });
+
+  function handleDigit(digit: number) {
     if (props.disabled) return;
     const sel = selected();
     if (!sel) return;
     const [r, c] = sel;
-    if (cageInfo().fixedCells.has(`${r},${c}`)) return;
+    const key = `${r},${c}`;
+    if (cageInfo().fixedCells.has(key)) return;
+    if (pencilMode()) {
+      if (props.state.grid[r]?.[c] != null) return;
+      const nextNotes = toggleCellNote(props.state.notes, key, digit);
+      props.onChangeState(
+        nextNotes ? { grid: props.state.grid, notes: nextNotes } : { grid: props.state.grid },
+        { preserveFeedback: true },
+      );
+      return;
+    }
     const nextGrid = props.state.grid.map((row, ri) =>
       ri === r ? row.map((val, ci) => (ci === c ? digit : val)) : row.slice(),
     );
-    props.onChangeState({ grid: nextGrid });
+    const nextNotes = clearCellNotes(props.state.notes, key);
+    props.onChangeState(nextNotes ? { grid: nextGrid, notes: nextNotes } : { grid: nextGrid });
+  }
+
+  function clearSelected() {
+    if (props.disabled) return;
+    const sel = selected();
+    if (!sel) return;
+    const [r, c] = sel;
+    const key = `${r},${c}`;
+    if (cageInfo().fixedCells.has(key)) return;
+    const hasVal = props.state.grid[r]?.[c] != null;
+    const hasNotes = (notesMap()[key]?.length ?? 0) > 0;
+    if (!hasVal && !hasNotes) return;
+    const nextGrid = hasVal
+      ? props.state.grid.map((row, ri) =>
+          ri === r ? row.map((val, ci) => (ci === c ? null : val)) : row.slice(),
+        )
+      : props.state.grid;
+    const nextNotes = clearCellNotes(props.state.notes, key);
+    props.onChangeState(
+      nextNotes ? { grid: nextGrid, notes: nextNotes } : { grid: nextGrid },
+      hasVal ? undefined : { preserveFeedback: true },
+    );
   }
 
   const indices = () => Array.from({ length: size() }, (_, i) => i);
@@ -77,6 +119,7 @@ export function KenKenBoard(props: {
                 const cageId = () => info().owner[r]?.[c] ?? -1;
                 const label = () => info().labels.get(`${r},${c}`);
                 const val = () => props.state.grid[r]?.[c] ?? null;
+                const cellNotes = () => (val() == null ? notesMap()[`${r},${c}`] ?? [] : []);
                 const isSelected = () => {
                   const s = selected();
                   return s !== null && s[0] === r && s[1] === c;
@@ -94,7 +137,11 @@ export function KenKenBoard(props: {
                     type="button"
                     class={[
                       "relative aspect-square flex items-center justify-center font-bold border border-base-300/60 transition-colors touch-manipulation cursor-pointer",
-                      size() >= 5 ? "text-xl pt-3" : "text-2xl pt-2",
+                      val() != null
+                        ? size() >= 5
+                          ? "text-xl pt-3"
+                          : "text-2xl pt-2"
+                        : "pt-3.5 sm:pt-4",
                       borderRight() ? "border-r-2 border-r-base-content/80" : "",
                       borderBottom() ? "border-b-2 border-b-base-content/80" : "",
                       isSelected()
@@ -105,17 +152,29 @@ export function KenKenBoard(props: {
                             ? "bg-base-200/70 text-base-content"
                             : "bg-base-100 text-base-content",
                     ]}
-                    aria-label={`Row ${r + 1} column ${c + 1}${cageObj() ? `, cage ${cageId() + 1} target ${cageObj()?.target}${cageObj()?.op === "=" ? "" : ` ${formatMathSymbol(cageObj()?.op ?? "")}`}` : ""}${val() != null ? `, value ${val()}` : ", empty"}${isFixed() ? ", fixed" : ""}`}
-                    onClick={() => setSelected([r, c])}
+                    aria-label={`Row ${r + 1} column ${c + 1}${cageObj() ? `, cage ${cageId() + 1} target ${cageObj()?.target}${cageObj()?.op === "=" ? "" : ` ${formatMathSymbol(cageObj()?.op ?? "")}`}` : ""}${val() != null ? `, value ${val()}` : `, empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isFixed() ? ", fixed" : ""}`}
+                    onClick={(e) => {
+                      e.currentTarget.focus({ preventScroll: true });
+                      setSelected([r, c]);
+                    }}
                   >
                     <Show when={label()}>
                       {(lbl) => (
-                        <span class="absolute top-0.5 left-1 text-[10px] sm:text-xs font-semibold leading-tight text-muted select-none">
+                        <span class="absolute top-0.5 left-1 text-[10px] sm:text-xs font-semibold leading-none text-muted select-none">
                           {lbl()}
                         </span>
                       )}
                     </Show>
-                    <span>{val() ?? ""}</span>
+                    <Show
+                      when={val() != null}
+                      fallback={
+                        <Show when={cellNotes().length > 0}>
+                          <CellNotes max={size()} notes={cellNotes()} />
+                        </Show>
+                      }
+                    >
+                      <span>{val()}</span>
+                    </Show>
                   </button>
                 );
               }}
@@ -127,8 +186,11 @@ export function KenKenBoard(props: {
       <DigitKeypad
         max={size()}
         disabled={props.disabled}
-        onDigit={(d) => placeDigit(d)}
-        onClear={() => placeDigit(null)}
+        pencilMode={pencilMode()}
+        activeNotes={selectedNotes()}
+        onTogglePencil={() => setPencilMode((v) => !v)}
+        onDigit={handleDigit}
+        onClear={clearSelected}
       />
     </div>
   );

@@ -2723,6 +2723,21 @@
                 "minimum": 0
               }
             }
+          },
+          "notes": {
+            "type": "object",
+            "description": "Optional sparse map of `\"r,c\"` cell keys to sorted unique candidate note digits (`1..=size`).",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -2877,6 +2892,21 @@
                 "format": "int32",
                 "minimum": 0
               }
+            }
+          },
+          "notes": {
+            "type": "object",
+            "description": "Optional sparse map of `\"r,c\"` cell keys to sorted unique candidate note digits (`1..=size`).",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            },
+            "propertyNames": {
+              "type": "string"
             }
           }
         },
@@ -3051,6 +3081,21 @@
           "values"
         ],
         "properties": {
+          "notes": {
+            "type": "object",
+            "description": "Optional sparse map of `\"0\"..\"8\"` node keys to sorted unique candidate note digits (`1..=9`).",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "values": {
             "type": "array",
             "items": {

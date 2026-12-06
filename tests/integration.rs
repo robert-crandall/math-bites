@@ -32,6 +32,31 @@ fn openapi_spec_matches_committed_file() {
         generated, committed,
         "docs/openapi.json is out of date; run `make spec`"
     );
+
+    // Assert optional, non-nullable sparse integer-array `notes` schema on pencil-enabled state types.
+    let doc: Value = serde_json::from_str(&generated).expect("valid openapi json");
+    for schema_name in ["MiniSudokuState", "KenKenState", "NoTouchState"] {
+        let schema = &doc["components"]["schemas"][schema_name];
+        let required = schema["required"].as_array().expect("required array");
+        assert!(
+            !required.iter().any(|v| v == "notes"),
+            "{schema_name}.notes must remain optional for legacy saved states"
+        );
+        let notes = &schema["properties"]["notes"];
+        assert_eq!(notes["type"], "object", "{schema_name}.notes type");
+        assert_eq!(
+            notes["additionalProperties"]["type"], "array",
+            "{schema_name}.notes values must be arrays"
+        );
+        assert_eq!(
+            notes["additionalProperties"]["items"]["type"], "integer",
+            "{schema_name}.notes items must be integers"
+        );
+        assert_eq!(
+            schema["additionalProperties"], false,
+            "{schema_name} must preserve deny_unknown_fields"
+        );
+    }
 }
 
 #[test]
@@ -3047,6 +3072,172 @@ async fn ensure_seeded_refreshes_unplayed_eqsearch_seeds_and_preserves_progress(
     assert_eq!(
         play_body["progress"]["stateData"]["found"][0]["text"],
         "4+3=7"
+    );
+
+    tdb.teardown().await;
+}
+
+#[tokio::test]
+async fn pencil_notes_persist_across_reload_reset_and_undo() {
+    let Some(tdb) = TestDb::setup().await else {
+        return;
+    };
+
+    let base_url = spawn_in_process_server(tdb.pool.clone()).await;
+    let client = reqwest::Client::builder()
+        .cookie_store(true)
+        .build()
+        .unwrap();
+
+    let reg = client
+        .post(format!("{base_url}/api/auth/register"))
+        .json(&json!({
+            "email": "pencil-player@example.com",
+            "password": "math-bites-player-pass",
+            "name": "Pencil Player"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(reg.status(), StatusCode::CREATED);
+
+    let session: Value = client
+        .get(format!("{base_url}/api/puzzles/next?gameType=mini_sudoku"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let puzzle_id = session["puzzle"]["id"].as_str().unwrap().to_string();
+    let grid = session["progress"]["stateData"]["grid"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let (empty_r, empty_c) = grid
+        .iter()
+        .enumerate()
+        .find_map(|(r, row)| {
+            row.as_array()
+                .unwrap()
+                .iter()
+                .enumerate()
+                .find_map(|(c, v)| v.is_null().then_some((r, c)))
+        })
+        .expect("seeded mini_sudoku must have an empty cell");
+    let cell_key = format!("{empty_r},{empty_c}");
+
+    // Save candidate notes on the empty cell.
+    let saved: Value = client
+        .post(format!("{base_url}/api/puzzles/{puzzle_id}/play"))
+        .json(&json!({
+            "action": "save_state",
+            "expectUnstarted": true,
+            "stateData": {
+                "grid": grid,
+                "notes": { &cell_key: [3, 1] }
+            }
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        saved["progress"]["stateData"]["notes"][&cell_key],
+        json!([1, 3])
+    );
+
+    // Fresh GET reloads persisted sorted notes from Postgres JSONB.
+    let reloaded: Value = client
+        .get(format!("{base_url}/api/puzzles/{puzzle_id}"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        reloaded["progress"]["stateData"]["notes"][&cell_key],
+        json!([1, 3])
+    );
+    let updated_at = reloaded["progress"]["updatedAt"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Check does not flag cells that only contain candidate notes.
+    let checked: Value = client
+        .post(format!("{base_url}/api/puzzles/{puzzle_id}/play"))
+        .json(&json!({
+            "action": "check",
+            "expectedUpdatedAt": updated_at
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(checked["wrongCells"], json!([]));
+    assert_eq!(
+        checked["progress"]["stateData"]["notes"][&cell_key],
+        json!([1, 3])
+    );
+    let after_check_at = checked["progress"]["updatedAt"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Reset clears notes and returns them in previousStateData for Undo.
+    let reset: Value = client
+        .post(format!("{base_url}/api/puzzles/{puzzle_id}/play"))
+        .json(&json!({
+            "action": "reset",
+            "expectedUpdatedAt": after_check_at
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(reset["progress"]["stateData"].get("notes").is_none());
+    let prev_state = reset["previousStateData"].clone();
+    assert_eq!(prev_state["notes"][&cell_key], json!([1, 3]));
+    let after_reset_at = reset["progress"]["updatedAt"].as_str().unwrap().to_string();
+
+    // Undo restores the full snapshot with notes, and a fresh GET confirms persistence.
+    let undone: Value = client
+        .post(format!("{base_url}/api/puzzles/{puzzle_id}/play"))
+        .json(&json!({
+            "action": "save_state",
+            "expectedUpdatedAt": after_reset_at,
+            "stateData": prev_state
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        undone["progress"]["stateData"]["notes"][&cell_key],
+        json!([1, 3])
+    );
+
+    let reloaded_after_undo: Value = client
+        .get(format!("{base_url}/api/puzzles/{puzzle_id}"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        reloaded_after_undo["progress"]["stateData"]["notes"][&cell_key],
+        json!([1, 3])
     );
 
     tdb.teardown().await;

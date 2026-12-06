@@ -193,6 +193,8 @@ export function GamePlayView(props: {
         }
         if (!disposed && props.session.puzzle.id === puzzleId) {
           saveGeneration += 1;
+          setWrongCells(new Set<string>());
+          setHintNote(null);
           props.onUpdateSession(data);
         }
         return true;
@@ -337,10 +339,12 @@ export function GamePlayView(props: {
     return saveQueuePromise;
   }
 
-  function handleStateChange(nextState: unknown) {
+  function handleStateChange(nextState: unknown, opts?: { preserveFeedback?: boolean }) {
     if (isTerminal() || busy()) return;
-    setWrongCells(new Set<string>());
-    setHintNote(null);
+    if (!opts?.preserveFeedback) {
+      setWrongCells(new Set<string>());
+      setHintNote(null);
+    }
     setConfirmGiveUp(false);
     const puzzleId = props.session.puzzle.id;
     saveGeneration += 1;

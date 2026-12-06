@@ -7,6 +7,7 @@ import { DigitsBoard } from "./components/boards/DigitsBoard";
 import { EquationSearchBoard } from "./components/boards/EquationSearchBoard";
 import { KenKenBoard } from "./components/boards/KenKenBoard";
 import { Make1Board } from "./components/boards/Make1Board";
+import { MiniSudokuBoard } from "./components/boards/MiniSudokuBoard";
 import { NoTouchBoard } from "./components/boards/NoTouchBoard";
 import type { User } from "./lib/api/client";
 import { AuthProvider } from "./lib/auth";
@@ -23,6 +24,8 @@ import type {
   KenKenState,
   Make1Puzzle,
   Make1State,
+  MiniSudokuPuzzle,
+  MiniSudokuState,
   NoTouchPuzzle,
   NoTouchState,
   OverviewResponse,
@@ -2145,5 +2148,503 @@ describe("Math Bites gameplay flows", () => {
     expect(themesCss).toContain(':root[data-theme="dark"]:has([data-game-play])');
     expect(themesCss).toContain(':root:not([data-theme]):has([data-game-play])');
     expect(themesCss).not.toMatch(/data-theme="light"[^\n]*data-game/);
+  });
+
+  it("toggles candidate notes, respects keyboard guards, and clears notes on placement across Mini Sudoku, KenKen, and No-Touch", () => {
+    // 1. Mini Sudoku (signal-backed reactive state)
+    const sudokuPuzzle: MiniSudokuPuzzle = {
+      size: 4,
+      givens: [
+        [1, null, null, 4],
+        [null, 4, 1, null],
+        [null, 1, null, 3],
+        [4, null, 2, null],
+      ],
+    };
+    const [sudokuState, setSudokuState] = createSignal<MiniSudokuState>({
+      grid: sudokuPuzzle.givens.map((row) => row.slice()),
+    });
+    let sudokuEmitCount = 0;
+    const sHost = document.createElement("div");
+    document.body.appendChild(sHost);
+    const d1 = render(
+      () => (
+        <MiniSudokuBoard
+          puzzle={sudokuPuzzle}
+          state={sudokuState()}
+          wrongCells={new Set()}
+          disabled={false}
+          onChangeState={(next) => {
+            sudokuEmitCount += 1;
+            setSudokuState(next);
+          }}
+        />
+      ),
+      sHost,
+    );
+    flush();
+
+    const notesToggle = () => sHost.querySelector('button[aria-pressed]') as HTMLButtonElement;
+    expect(notesToggle().getAttribute("aria-pressed")).toBe("false");
+    // In placement mode, digit buttons omit aria-pressed.
+    expect(
+      sHost.querySelector('button[aria-label="Enter 2"]')?.getAttribute("aria-pressed"),
+    ).toBeNull();
+
+    // Select (0,1), toggle Notes on via keyboard 'p' on focused cell, toggle candidates 3 then 2, ignore held repeat.
+    const cell01 = () =>
+      sHost.querySelector('button[aria-label^="Row 1 column 2"]') as HTMLButtonElement;
+    cell01().click();
+    flush();
+    expect(document.activeElement).toBe(cell01());
+    cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true }));
+    flush();
+    expect(notesToggle().getAttribute("aria-pressed")).toBe("true");
+    cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true }));
+    flush();
+    cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "3", repeat: true, bubbles: true }));
+    flush();
+    cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
+    flush();
+    expect(sudokuState().notes).toEqual({ "0,1": [2, 3] });
+    expect(
+      sHost.querySelector('button[aria-label="Row 1 column 2 empty, notes 2 3"]'),
+    ).not.toBeNull();
+    // In Notes mode, digit buttons expose pressed state for active candidates.
+    expect(
+      sHost.querySelector('button[aria-label="Enter 2"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      sHost.querySelector('button[aria-label="Enter 4"]')?.getAttribute("aria-pressed"),
+    ).toBe("false");
+
+    // Shortcuts must NOT fire when focus is outside the board/keypad (WCAG 2.1.4).
+    const outsideBtn = document.createElement("button");
+    document.body.appendChild(outsideBtn);
+    const emitsBeforeOutside = sudokuEmitCount;
+    outsideBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "4", bubbles: true }));
+    outsideBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true }));
+    flush();
+    expect(sudokuEmitCount).toBe(emitsBeforeOutside);
+    expect(notesToggle().getAttribute("aria-pressed")).toBe("true");
+    outsideBtn.remove();
+
+    // Add note on (0,2), then toggle off '2' on (0,1) via keypad click.
+    (sHost.querySelector('button[aria-label="Row 1 column 3 empty"]') as HTMLButtonElement).click();
+    flush();
+    (sHost.querySelector('button[aria-label="Enter 4"]') as HTMLButtonElement).click();
+    flush();
+    expect(sudokuState().notes).toEqual({ "0,1": [2, 3], "0,2": [4] });
+
+    (
+      sHost.querySelector('button[aria-label="Row 1 column 2 empty, notes 2 3"]') as HTMLButtonElement
+    ).click();
+    flush();
+    (sHost.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
+    flush();
+    expect(sudokuState().notes).toEqual({ "0,1": [3], "0,2": [4] });
+
+    // Typing inside an input element inside the board container must not mutate the board.
+    const input = document.createElement("input");
+    sHost.firstElementChild!.appendChild(input);
+    const emitsBeforeInput = sudokuEmitCount;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+    flush();
+    expect(sudokuEmitCount).toBe(emitsBeforeInput);
+    input.remove();
+
+    // Turn Notes off and place final digit 2 on (0,1) -> clears (0,1) notes, keeps (0,2) notes.
+    notesToggle().click();
+    flush();
+    expect(notesToggle().getAttribute("aria-pressed")).toBe("false");
+    expect(
+      sHost.querySelector('button[aria-label="Enter 2"]')?.getAttribute("aria-pressed"),
+    ).toBeNull();
+    (sHost.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
+    flush();
+    expect(sudokuState().grid[0][1]).toBe(2);
+    expect(sudokuState().notes).toEqual({ "0,2": [4] });
+
+    // Turning Notes back on and tapping a digit on a filled cell is a no-op (no accidental erase).
+    notesToggle().click();
+    flush();
+    const emitsOnFilled = sudokuEmitCount;
+    (sHost.querySelector('button[aria-label="Enter 4"]') as HTMLButtonElement).click();
+    flush();
+    expect(sudokuEmitCount).toBe(emitsOnFilled);
+    expect(sudokuState().grid[0][1]).toBe(2);
+
+    // Backspace on (0,2) clears notes and omits `notes` when empty; second Backspace is a no-op.
+    const cell02 = sHost.querySelector(
+      'button[aria-label="Row 1 column 3 empty, notes 4"]',
+    ) as HTMLButtonElement;
+    cell02.click();
+    flush();
+    cell02.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+    flush();
+    expect(sudokuState().notes).toBeUndefined();
+    expect(sHost.querySelector('button[aria-label="Row 1 column 3 empty"]')).not.toBeNull();
+    const emitsAfterClear = sudokuEmitCount;
+    cell02.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+    flush();
+    expect(sudokuEmitCount).toBe(emitsAfterClear);
+
+    // Unmount cleans up the board keydown listener.
+    const boardScope = sHost.firstElementChild!;
+    d1();
+    const emitsAfterUnmount = sudokuEmitCount;
+    boardScope.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+    flush();
+    expect(sudokuEmitCount).toBe(emitsAfterUnmount);
+    sHost.remove();
+
+    // 2. KenKen: notes work on editable cells, ignore fixed '=' cages, and clear on final placement.
+    const kkPuzzle: KenKenPuzzle = {
+      size: 3,
+      cages: [
+        { target: 3, op: "+", cells: [[0, 0], [0, 1]] },
+        { target: 3, op: "=", cells: [[0, 2]] },
+        { target: 6, op: "*", cells: [[1, 0], [2, 0]] },
+        { target: 2, op: "-", cells: [[1, 1], [1, 2]] },
+        { target: 3, op: "+", cells: [[2, 1], [2, 2]] },
+      ],
+    };
+    const [kkState, setKkState] = createSignal<KenKenState>({
+      grid: [
+        [null, null, 3],
+        [null, null, null],
+        [null, null, null],
+      ],
+    });
+    let kkEmits = 0;
+    const kHost = document.createElement("div");
+    document.body.appendChild(kHost);
+    const d2 = render(
+      () => (
+        <KenKenBoard
+          puzzle={kkPuzzle}
+          state={kkState()}
+          wrongCells={new Set()}
+          disabled={false}
+          onChangeState={(next) => {
+            kkEmits += 1;
+            setKkState(next);
+          }}
+        />
+      ),
+      kHost,
+    );
+    flush();
+
+    (kHost.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
+    flush();
+    (kHost.querySelector('button[aria-label^="Row 1 column 3"]') as HTMLButtonElement).click();
+    flush();
+    (kHost.querySelector('button[aria-label="Enter 1"]') as HTMLButtonElement).click();
+    flush();
+    expect(kkEmits).toBe(0);
+
+    (kHost.querySelector('button[aria-label^="Row 1 column 1"]') as HTMLButtonElement).click();
+    flush();
+    (kHost.querySelector('button[aria-label="Enter 1"]') as HTMLButtonElement).click();
+    flush();
+    (kHost.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
+    flush();
+    expect(kkState().notes).toEqual({ "0,0": [1, 2] });
+    expect(
+      kHost.querySelector('button[aria-label^="Row 1 column 1"]')?.getAttribute("aria-label"),
+    ).toContain("notes 1 2");
+
+    (kHost.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
+    flush();
+    (kHost.querySelector('button[aria-label="Enter 1"]') as HTMLButtonElement).click();
+    flush();
+    expect(kkState().grid[0][0]).toBe(1);
+    expect(kkState().notes).toBeUndefined();
+    d2();
+    kHost.remove();
+
+    // 3. No-Touch 1-9: notes allow repeated / already-used digits without moving placed values.
+    const ntPuzzle: NoTouchPuzzle = {
+      nodes: Array.from({ length: 9 }, (_, i) => ({
+        id: i,
+        x: (i % 3) * 3,
+        y: Math.floor(i / 3) * 3,
+        given: i === 0 ? 1 : null,
+      })),
+      edges: [
+        [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8],
+      ],
+    };
+    const [ntState, setNtState] = createSignal<NoTouchState>({
+      values: [1, null, 5, null, null, null, null, null, null],
+    });
+    const nHost = document.createElement("div");
+    document.body.appendChild(nHost);
+    const d3 = render(
+      () => (
+        <NoTouchBoard
+          puzzle={ntPuzzle}
+          state={ntState()}
+          wrongCells={new Set()}
+          disabled={false}
+          onChangeState={(next) => setNtState(next)}
+        />
+      ),
+      nHost,
+    );
+    flush();
+
+    (nHost.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
+    flush();
+    // Add already-placed digit 5 as a candidate on Node 2 and Node 4 without relocating Node 3's 5.
+    (nHost.querySelector('button[aria-label^="Node 2"]') as HTMLButtonElement).click();
+    flush();
+    (nHost.querySelector('button[aria-label="Enter 5"]') as HTMLButtonElement).click();
+    flush();
+    (nHost.querySelector('button[aria-label="Enter 9"]') as HTMLButtonElement).click();
+    flush();
+    (nHost.querySelector('button[aria-label^="Node 4"]') as HTMLButtonElement).click();
+    flush();
+    (nHost.querySelector('button[aria-label="Enter 5"]') as HTMLButtonElement).click();
+    flush();
+    expect(ntState().values[2]).toBe(5);
+    expect(ntState().notes).toEqual({ "1": [5, 9], "3": [5] });
+
+    // Placing final digit 5 on Node 2 relocates 5 from Node 3, clears Node 2's notes, keeps Node 4's notes.
+    (nHost.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
+    flush();
+    (nHost.querySelector('button[aria-label^="Node 2"]') as HTMLButtonElement).click();
+    flush();
+    (nHost.querySelector('button[aria-label="Enter 5"]') as HTMLButtonElement).click();
+    flush();
+    expect(ntState().values[1]).toBe(5);
+    expect(ntState().values[2]).toBeNull();
+    expect(ntState().notes).toEqual({ "3": [5] });
+    d3();
+    nHost.remove();
+  });
+
+  it("preserves optimistic candidate notes across delayed saves and restores them via Reset Undo", async () => {
+    const sess = makeSudokuSession("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    const overview: OverviewResponse = {
+      stats: { currentStreak: 1, bestStreak: 1, solvedToday: 0, totalSolved: 1 },
+      inventory: [
+        { gameType: "mini_sudoku", difficulty: "easy", total: 1, unsolved: 1, inProgress: 1, solved: 0 },
+      ],
+      resumePuzzle: sess.puzzle,
+    };
+
+    let serverSess = sess;
+    let resolveFirstSave = null as ((res: Response) => void) | null;
+    let conflictNextNoteSave = false;
+    const playPayloads: Record<string, unknown>[] = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const req = input instanceof Request ? input : new Request(String(input), init);
+      const url = new URL(req.url);
+      const method = req.method.toUpperCase();
+
+      if (url.pathname === "/api/app") {
+        return jsonResponse({ registrationOpen: false, cloudflareAccessEnabled: false });
+      }
+      if (url.pathname === "/api/auth/me") {
+        return jsonResponse(TEST_USER);
+      }
+      if (url.pathname === "/api/overview") {
+        return jsonResponse(overview);
+      }
+      if (url.pathname === `/api/puzzles/${sess.puzzle.id}` && method === "GET") {
+        return jsonResponse(serverSess);
+      }
+      if (url.pathname === `/api/puzzles/${sess.puzzle.id}/play` && method === "POST") {
+        const body = (await req.json()) as Record<string, unknown>;
+        playPayloads.push(body);
+        if (body.action === "save_state") {
+          if (conflictNextNoteSave) {
+            conflictNextNoteSave = false;
+            return jsonResponse({ error: "concurrent edit" }, 409);
+          }
+          const nextSess: PlaySessionResponse = {
+            ...serverSess,
+            progress: {
+              ...serverSess.progress,
+              stateData: body.stateData,
+              updatedAt: `2026-11-30T01:00:0${playPayloads.length}.000000Z`,
+            },
+          };
+          serverSess = nextSess;
+          if (playPayloads.length === 1) {
+            return new Promise<Response>((resolve) => {
+              resolveFirstSave = resolve;
+            });
+          }
+          return jsonResponse(nextSess);
+        }
+        if (body.action === "check") {
+          return jsonResponse({
+            ...serverSess,
+            wrongCells: ["1,0"],
+          });
+        }
+        if (body.action === "reset") {
+          const prev = serverSess.progress.stateData;
+          serverSess = {
+            ...serverSess,
+            progress: {
+              ...serverSess.progress,
+              stateData: { grid: (sess.puzzleData as MiniSudokuPuzzle).givens },
+              updatedAt: "2026-11-30T01:00:09.000000Z",
+            },
+            previousStateData: prev,
+          };
+          return jsonResponse(serverSess);
+        }
+      }
+      return jsonResponse({ error: `unhandled ${method} ${url.pathname}` }, 404);
+    });
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    dispose = render(
+      () => (
+        <AuthProvider>
+          <AppShell user={TEST_USER} />
+        </AuthProvider>
+      ),
+      host,
+    );
+
+    await waitFor(() => {
+      expect(host.textContent).toContain("Resume in progress");
+    });
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.includes("Resume in progress"))!
+      .click();
+
+    await waitFor(() => {
+      expect(host.querySelector('[aria-label="4 by 4 Mini Sudoku board"]')).not.toBeNull();
+    });
+
+    // Enable Notes, tap 2 (in flight), then tap 3 while Save A is still pending.
+    (host.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Row 1 column 2 empty"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(resolveFirstSave).not.toBeNull();
+    });
+    (host.querySelector('button[aria-label="Enter 3"]') as HTMLButtonElement).click();
+    flush();
+
+    // Resolving Save A ([2]) must NOT remove optimistic candidate 3; Save B flushes [2, 3].
+    const saveAState = (playPayloads[0] as { stateData: unknown }).stateData;
+    resolveFirstSave!(
+      jsonResponse({
+        ...sess,
+        progress: {
+          ...sess.progress,
+          stateData: saveAState,
+          updatedAt: "2026-11-30T01:00:01.000000Z",
+        },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(playPayloads.length).toBe(2);
+      expect(
+        host.querySelector('button[aria-label="Row 1 column 2 empty, notes 2 3"]'),
+      ).not.toBeNull();
+      expect((playPayloads[1] as { stateData: { notes: Record<string, number[]> } }).stateData.notes).toEqual({
+        "0,1": [2, 3],
+      });
+    });
+
+    // Check marks (1,0) wrong; jotting a note on (0,2) preserves that Check highlight,
+    // while a 409 conflict refresh clears stale Check highlights.
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.trim() === "Check")!
+      .click();
+    await waitFor(() => {
+      expect(
+        host
+          .querySelector('button[aria-label="Row 2 column 1 empty"]')
+          ?.className.includes("bg-error/20"),
+      ).toBe(true);
+    });
+    (host.querySelector('button[aria-label="Row 1 column 3 empty"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Enter 4"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(
+        host.querySelector('button[aria-label="Row 1 column 3 empty, notes 4"]'),
+      ).not.toBeNull();
+    });
+    expect(
+      host
+        .querySelector('button[aria-label="Row 2 column 1 empty"]')
+        ?.className.includes("bg-error/20"),
+    ).toBe(true);
+
+    // If another tab modified the board and a note-only save hits 409, conflict refresh clears wrongCells.
+    conflictNextNoteSave = true;
+    (host.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(
+        host
+          .querySelector('button[aria-label="Row 2 column 1 empty"]')
+          ?.className.includes("bg-error/20"),
+      ).toBe(false);
+    });
+
+    // Turning Notes off and placing a final digit also clears a Check highlight.
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.trim() === "Check")!
+      .click();
+    await waitFor(() => {
+      expect(
+        host
+          .querySelector('button[aria-label="Row 2 column 1 empty"]')
+          ?.className.includes("bg-error/20"),
+      ).toBe(true);
+    });
+    (host.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Enter 3"]') as HTMLButtonElement).click();
+    await waitFor(() => {
+      expect(host.querySelector('button[aria-label="Row 1 column 3 value 3"]')).not.toBeNull();
+      expect(
+        host
+          .querySelector('button[aria-label="Row 2 column 1 empty"]')
+          ?.className.includes("bg-error/20"),
+      ).toBe(false);
+    });
+
+    // Reset clears notes and shows UndoToast; clicking Undo restores [2, 3] with exact token.
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.trim() === "Reset")!
+      .click();
+    await waitFor(() => {
+      expect(host.querySelector('button[aria-label="Row 1 column 2 empty"]')).not.toBeNull();
+      expect(host.textContent).toContain("Board reset");
+    });
+
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent?.trim() === "Undo")!
+      .click();
+    await waitFor(() => {
+      expect(
+        host.querySelector('button[aria-label="Row 1 column 2 empty, notes 2 3"]'),
+      ).not.toBeNull();
+      const undoPayload = playPayloads[playPayloads.length - 1] as {
+        action: string;
+        expectedUpdatedAt: string;
+        stateData: { notes: Record<string, number[]> };
+      };
+      expect(undoPayload.action).toBe("save_state");
+      expect(undoPayload.expectedUpdatedAt).toBe("2026-11-30T01:00:09.000000Z");
+      expect(undoPayload.stateData.notes).toEqual({ "0,1": [2, 3] });
+    });
   });
 });

@@ -1,15 +1,18 @@
-import { createMemo, createSignal, For } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { NoTouchPuzzle, NoTouchState } from "../../lib/games";
-import { DigitKeypad } from "../MathKeypad";
+import { clearCellNotes, toggleCellNote } from "../../lib/games";
+import { CellNotes, DigitKeypad } from "../MathKeypad";
 
 export function NoTouchBoard(props: {
   puzzle: NoTouchPuzzle;
   state: NoTouchState;
   wrongCells: Set<string>;
   disabled: boolean;
-  onChangeState: (next: NoTouchState) => void;
+  onChangeState: (next: NoTouchState, opts?: { preserveFeedback?: boolean }) => void;
 }) {
   const [selectedNode, setSelectedNode] = createSignal<number | null>(null);
+  const [pencilMode, setPencilMode] = createSignal(false);
+  const notesMap = () => props.state.notes ?? {};
 
   const bounds = createMemo(() => {
     let minX = Infinity;
@@ -49,23 +52,57 @@ export function NoTouchBoard(props: {
     return set;
   });
 
-  function placeDigit(digit: number | null) {
+  const selectedNotes = createMemo(() => {
+    const id = selectedNode();
+    if (id === null) return new Set<number>();
+    if (props.state.values[id] != null) return new Set<number>();
+    return new Set(notesMap()[String(id)] ?? []);
+  });
+
+  function handleDigit(digit: number) {
     if (props.disabled) return;
     const id = selectedNode();
     if (id === null) return;
     if (props.puzzle.nodes[id]?.given != null) return;
+    const key = String(id);
+    if (pencilMode()) {
+      if (props.state.values[id] != null) return;
+      const nextNotes = toggleCellNote(props.state.notes, key, digit);
+      props.onChangeState(
+        nextNotes ? { values: props.state.values, notes: nextNotes } : { values: props.state.values },
+        { preserveFeedback: true },
+      );
+      return;
+    }
     const nextValues = props.state.values.slice();
     // If digit is already on another editable node, swap/move it cleanly so 1-9 stays unique.
-    if (digit !== null) {
-      for (let i = 0; i < nextValues.length; i++) {
-        if (i !== id && nextValues[i] === digit) {
-          if (props.puzzle.nodes[i]?.given != null) return;
-          nextValues[i] = null;
-        }
+    for (let i = 0; i < nextValues.length; i++) {
+      if (i !== id && nextValues[i] === digit) {
+        if (props.puzzle.nodes[i]?.given != null) return;
+        nextValues[i] = null;
       }
     }
     nextValues[id] = digit;
-    props.onChangeState({ values: nextValues });
+    const nextNotes = clearCellNotes(props.state.notes, key);
+    props.onChangeState(nextNotes ? { values: nextValues, notes: nextNotes } : { values: nextValues });
+  }
+
+  function clearSelected() {
+    if (props.disabled) return;
+    const id = selectedNode();
+    if (id === null) return;
+    if (props.puzzle.nodes[id]?.given != null) return;
+    const key = String(id);
+    const hasVal = props.state.values[id] != null;
+    const hasNotes = (notesMap()[key]?.length ?? 0) > 0;
+    if (!hasVal && !hasNotes) return;
+    const nextValues = hasVal ? props.state.values.slice() : props.state.values;
+    if (hasVal) nextValues[id] = null;
+    const nextNotes = clearCellNotes(props.state.notes, key);
+    props.onChangeState(
+      nextNotes ? { values: nextValues, notes: nextNotes } : { values: nextValues },
+      hasVal ? undefined : { preserveFeedback: true },
+    );
   }
 
   function edgeIsConflict(u: number, v: number): boolean {
@@ -117,6 +154,7 @@ export function NoTouchBoard(props: {
           {(node) => {
             const pos = () => nodePct(node.x, node.y);
             const val = () => props.state.values[node.id] ?? null;
+            const cellNotes = () => (val() == null ? notesMap()[String(node.id)] ?? [] : []);
             const isGiven = () => node.given != null;
             const isSelected = () => selectedNode() === node.id;
             const isWrong = () => props.wrongCells.has(String(node.id));
@@ -141,10 +179,22 @@ export function NoTouchBoard(props: {
                           ? "bg-base-100 border-primary text-primary"
                           : "bg-base-100 border-base-300 text-muted",
                 ]}
-                aria-label={`Node ${node.id + 1}${val() != null ? ` value ${val()}` : " empty"}${isGiven() ? " given" : ""}; connected to nodes ${props.puzzle.edges.flatMap(([u, v]) => (u === node.id ? [v + 1] : v === node.id ? [u + 1] : [])).join(", ")}`}
-                onClick={() => setSelectedNode(node.id)}
+                aria-label={`Node ${node.id + 1}${val() != null ? ` value ${val()}` : ` empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isGiven() ? " given" : ""}; connected to nodes ${props.puzzle.edges.flatMap(([u, v]) => (u === node.id ? [v + 1] : v === node.id ? [u + 1] : [])).join(", ")}`}
+                onClick={(e) => {
+                  e.currentTarget.focus({ preventScroll: true });
+                  setSelectedNode(node.id);
+                }}
               >
-                {val() ?? ""}
+                <Show
+                  when={val() != null}
+                  fallback={
+                    <Show when={cellNotes().length > 0}>
+                      <CellNotes max={9} notes={cellNotes()} compact inverted={isSelected()} />
+                    </Show>
+                  }
+                >
+                  {val()}
+                </Show>
               </button>
             );
           }}
@@ -159,8 +209,11 @@ export function NoTouchBoard(props: {
         max={9}
         disabled={props.disabled}
         usedDigits={usedDigits()}
-        onDigit={(d) => placeDigit(d)}
-        onClear={() => placeDigit(null)}
+        pencilMode={pencilMode()}
+        activeNotes={selectedNotes()}
+        onTogglePencil={() => setPencilMode((v) => !v)}
+        onDigit={handleDigit}
+        onClear={clearSelected}
       />
     </div>
   );
