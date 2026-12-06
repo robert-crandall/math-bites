@@ -338,17 +338,15 @@ pub async fn ensure_seeded(pool: &PgPool) -> Result<usize, sqlx::Error> {
             continue;
         }
 
-        // Refresh existing active, unplayed seed rows when an embedded seed definition changes,
-        // preserving puzzles that already have player progress (in_progress, solved, or given_up)
-        // and skipping updates that would collide with another non-deleted puzzle's fingerprint.
-        let update_res = sqlx::query(
+        // Refresh existing active, unplayed seed rows when an embedded seed definition changes.
+        // Acquire FOR UPDATE on the puzzle row first (matching play_puzzle's FOR SHARE lock) so a
+        // concurrent first move cannot read the old grid before refresh commits, then recheck
+        // puzzle_progress in a separate statement after the lock is held.
+        let mut tx = pool.begin().await?;
+        let candidate_id: Option<uuid::Uuid> = sqlx::query_scalar(
             r#"
-            UPDATE puzzles
-            SET puzzle_data = $2,
-                solution_data = $3,
-                fingerprint = $4,
-                author_note = $5,
-                updated_at = now()
+            SELECT id
+            FROM puzzles
             WHERE seed_key = $1
               AND deleted_at IS NULL
               AND status = 'active'
@@ -357,6 +355,30 @@ pub async fn ensure_seeded(pool: &PgPool) -> Result<usize, sqlx::Error> {
                   OR solution_data IS DISTINCT FROM $3
                   OR fingerprint IS DISTINCT FROM $4
               )
+            FOR UPDATE
+            "#,
+        )
+        .bind(&seed.seed_key)
+        .bind(&verified.puzzle_data)
+        .bind(&verified.solution_data)
+        .bind(&verified.fingerprint)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let Some(puzzle_id) = candidate_id else {
+            tx.rollback().await?;
+            continue;
+        };
+
+        let update_res = sqlx::query(
+            r#"
+            UPDATE puzzles
+            SET puzzle_data = $2,
+                solution_data = $3,
+                fingerprint = $4,
+                author_note = $5,
+                updated_at = now()
+            WHERE id = $1
               AND NOT EXISTS (
                   SELECT 1 FROM puzzle_progress pp WHERE pp.puzzle_id = puzzles.id
               )
@@ -368,19 +390,22 @@ pub async fn ensure_seeded(pool: &PgPool) -> Result<usize, sqlx::Error> {
               )
             "#,
         )
-        .bind(&seed.seed_key)
+        .bind(puzzle_id)
         .bind(&verified.puzzle_data)
         .bind(&verified.solution_data)
         .bind(&verified.fingerprint)
         .bind(&seed.author_note)
-        .execute(pool)
+        .execute(&mut *tx)
         .await;
 
         match update_res {
-            Ok(_) => {}
+            Ok(_) => tx.commit().await?,
             Err(sqlx::Error::Database(db_err))
                 if db_err.code().as_deref() == Some("23505")
-                    && db_err.constraint() == Some("puzzles_active_fingerprint_uidx") => {}
+                    && db_err.constraint() == Some("puzzles_active_fingerprint_uidx") =>
+            {
+                tx.rollback().await?;
+            }
             Err(err) => return Err(err),
         }
     }

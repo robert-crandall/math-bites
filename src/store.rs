@@ -739,6 +739,7 @@ pub async fn play_puzzle(
             puzzle_data, solution_data, status, created_at, updated_at
         FROM puzzles
         WHERE id = $1 AND deleted_at IS NULL
+        FOR SHARE
         "#,
     )
     .bind(puzzle_id)
