@@ -566,7 +566,7 @@ describe("Math Bites gameplay flows", () => {
     esHost.remove();
   });
 
-  it("preserves newer taps while an earlier save is in flight and advances/falls back on Next Puzzle", async () => {
+  it("preserves newer taps while an earlier save is in flight and advances across games on Next Puzzle", async () => {
     const overview: OverviewResponse = {
       stats: { currentStreak: 1, bestStreak: 1, solvedToday: 0, totalSolved: 0 },
       inventory: [
@@ -580,7 +580,7 @@ describe("Math Bites gameplay flows", () => {
     let resolveFirstSave = null as ((res: Response) => void) | null;
     let resolveSecondSave = null as ((res: Response) => void) | null;
     const savedGrids: (number | null)[][][] = [];
-    let nextCalls = 0;
+    const nextRequests: { gameType: string | null; excludeId: string | null }[] = [];
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const req = input instanceof Request ? input : new Request(String(input), init);
@@ -597,13 +597,14 @@ describe("Math Bites gameplay flows", () => {
         return jsonResponse(overview);
       }
       if (url.pathname === "/api/puzzles/next" && method === "GET") {
-        nextCalls += 1;
-        if (nextCalls === 1) return jsonResponse(sudoku1);
-        // Same-game next returns 404; fallback without gameType returns nerdle2.
-        if (url.searchParams.get("gameType")) {
-          return jsonResponse({ error: "none left" }, 404);
+        nextRequests.push({
+          gameType: url.searchParams.get("gameType"),
+          excludeId: url.searchParams.get("excludeId"),
+        });
+        if (nextRequests.length === 1) return jsonResponse(sudoku1);
+        if (nextRequests.length === 2 && !url.searchParams.get("gameType")) {
+          return jsonResponse(nerdle2);
         }
-        if (nextCalls === 3) return jsonResponse(nerdle2);
         return jsonResponse({ error: "all done" }, 404);
       }
       if (url.pathname === `/api/puzzles/${sudoku1.puzzle.id}/play` && method === "POST") {
@@ -716,7 +717,7 @@ describe("Math Bites gameplay flows", () => {
       }),
     );
 
-    // Two-tap Reveal -> click Next Puzzle -> falls back from mini_sudoku 404 to nerdle2!
+    // Two-tap Reveal -> click Next Puzzle -> requests across games (no gameType) with excludeId!
     const revealBtn = () =>
       Array.from(host.querySelectorAll("button")).find(
         (b) => b.textContent?.includes("Reveal") || b.textContent?.includes("Confirm reveal"),
@@ -736,6 +737,157 @@ describe("Math Bites gameplay flows", () => {
     await waitFor(() => {
       expect(host.querySelector('[aria-label="Nerdle guess grid"]')).not.toBeNull();
     });
+    expect(nextRequests).toEqual([
+      { gameType: null, excludeId: null },
+      { gameType: null, excludeId: sudoku1.puzzle.id },
+    ]);
+  });
+
+  it("filters initial game-card launch by gameType, then continues across games on Next Puzzle with difficulty preserved", async () => {
+    const overview: OverviewResponse = {
+      stats: { currentStreak: 1, bestStreak: 1, solvedToday: 0, totalSolved: 0 },
+      inventory: [
+        { gameType: "mini_sudoku", difficulty: "medium", total: 2, unsolved: 2, inProgress: 0, solved: 0 },
+        { gameType: "nerdle", difficulty: "medium", total: 1, unsolved: 1, inProgress: 0, solved: 0 },
+      ],
+      resumePuzzle: null,
+    };
+    const sudoku1 = makeSudokuSession("33333333-3333-3333-3333-333333333341");
+    sudoku1.puzzle.difficulty = "medium";
+    const nerdle2 = makeNerdleSession("44444444-4444-4444-4444-444444444442");
+    nerdle2.puzzle.difficulty = "medium";
+    const nextRequests: { gameType: string | null; difficulty: string | null; excludeId: string | null }[] = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const req = input instanceof Request ? input : new Request(String(input), init);
+      const url = new URL(req.url);
+      const method = req.method.toUpperCase();
+
+      if (url.pathname === "/api/app") {
+        return jsonResponse({ registrationOpen: false, cloudflareAccessEnabled: false });
+      }
+      if (url.pathname === "/api/auth/me") {
+        return jsonResponse(TEST_USER);
+      }
+      if (url.pathname === "/api/overview") {
+        return jsonResponse(overview);
+      }
+      if (url.pathname === "/api/puzzles/next" && method === "GET") {
+        nextRequests.push({
+          gameType: url.searchParams.get("gameType"),
+          difficulty: url.searchParams.get("difficulty"),
+          excludeId: url.searchParams.get("excludeId"),
+        });
+        if (nextRequests.length === 1) return jsonResponse(sudoku1);
+        if (nextRequests.length === 2) return jsonResponse(nerdle2);
+        return jsonResponse({ error: "No more unsolved puzzles" }, 404);
+      }
+      if (url.pathname === `/api/puzzles/${sudoku1.puzzle.id}/play` && method === "POST") {
+        return jsonResponse({
+          ...sudoku1,
+          progress: { ...sudoku1.progress, status: "given_up" },
+          solution: {
+            grid: [
+              [1, 2, 3, 4],
+              [3, 4, 1, 2],
+              [2, 1, 4, 3],
+              [4, 3, 2, 1],
+            ],
+          },
+        });
+      }
+      if (url.pathname === `/api/puzzles/${nerdle2.puzzle.id}/play` && method === "POST") {
+        return jsonResponse({
+          ...nerdle2,
+          progress: { ...nerdle2.progress, status: "solved", hasStarted: true },
+          solution: { equation: "9+8=17" },
+        });
+      }
+      return jsonResponse({ error: `unhandled ${method} ${url.pathname}` }, 404);
+    });
+
+    try {
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      dispose = render(
+        () => (
+          <AuthProvider>
+            <AppShell user={TEST_USER} />
+          </AuthProvider>
+        ),
+        host,
+      );
+
+      await waitFor(() => {
+        expect(host.querySelector('button[data-game="mini_sudoku"]')).not.toBeNull();
+      });
+
+      Array.from(host.querySelectorAll('[role="radio"]'))
+        .find((b) => b.textContent?.trim() === "Medium")!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      flush();
+
+      (host.querySelector('button[data-game="mini_sudoku"]') as HTMLButtonElement).click();
+
+      await waitFor(() => {
+        expect(host.querySelector('[aria-label="4 by 4 Mini Sudoku board"]')).not.toBeNull();
+      });
+
+      const revealBtn = () =>
+        Array.from(host.querySelectorAll("button")).find(
+          (b) => b.textContent?.includes("Reveal") || b.textContent?.includes("Confirm reveal"),
+        )!;
+      revealBtn().click();
+      flush();
+      revealBtn().click();
+
+      await waitFor(() => {
+        expect(host.textContent).toContain("Next Puzzle");
+      });
+      Array.from(host.querySelectorAll("button"))
+        .find((b) => b.textContent?.includes("Next Puzzle"))!
+        .click();
+
+      await waitFor(() => {
+        expect(host.querySelector('[aria-label="Nerdle guess grid"]')).not.toBeNull();
+      });
+
+      // Solve Nerdle and verify exhaustion returns Home with toast.
+      const tapKey = (label: string) => {
+        const btn = Array.from(host.querySelectorAll('[aria-label="Equation keypad"] button')).find(
+          (b) => b.textContent?.trim() === label,
+        ) as HTMLButtonElement;
+        btn.click();
+        flush();
+      };
+      tapKey("9");
+      tapKey("+");
+      tapKey("8");
+      tapKey("=");
+      tapKey("1");
+      tapKey("7");
+      (host.querySelector('button[aria-label="Submit guess"]') as HTMLButtonElement).click();
+
+      await waitFor(() => {
+        expect(host.textContent).toContain("✓ Solved");
+      });
+      Array.from(host.querySelectorAll("button"))
+        .find((b) => b.textContent?.includes("Next Puzzle"))!
+        .click();
+
+      await waitFor(() => {
+        expect(host.textContent).toContain("Quick Math Break");
+        expect(host.textContent).toContain("No more unsolved puzzles");
+      });
+
+      expect(nextRequests).toEqual([
+        { gameType: "mini_sudoku", difficulty: "medium", excludeId: null },
+        { gameType: null, difficulty: "medium", excludeId: sudoku1.puzzle.id },
+        { gameType: null, difficulty: "medium", excludeId: nerdle2.puzzle.id },
+      ]);
+    } finally {
+      window.localStorage.removeItem("mathBites.difficulty");
+    }
   });
 
   it("persists difficulty filter, does not resubmit stale state after 409 reconcile, and retries failed saves", async () => {
@@ -1894,9 +2046,8 @@ describe("Math Bites gameplay flows", () => {
         });
       }
       if (url.pathname === "/api/puzzles/next" && method === "GET") {
-        if (url.searchParams.get("gameType") === "mini_sudoku") {
-          return jsonResponse({ error: "No more mini_sudoku" }, 404);
-        }
+        expect(url.searchParams.get("gameType")).toBeNull();
+        expect(url.searchParams.get("excludeId")).toBe(sudoku1.puzzle.id);
         return jsonResponse(nerdle2);
       }
       return jsonResponse({ error: `unhandled ${method} ${url.pathname}` }, 404);
@@ -1934,7 +2085,7 @@ describe("Math Bites gameplay flows", () => {
     });
     expect(document.documentElement.dataset.theme).toBe("light");
 
-    // Revealing and falling back from exhausted mini_sudoku queue to nerdle updates data-game-play reactively.
+    // Revealing and clicking Next Puzzle transitions across games to nerdle and updates data-game-play reactively.
     const revealBtn = () =>
       Array.from(host.querySelectorAll("button")).find(
         (b) => b.textContent?.includes("Reveal") || b.textContent?.includes("Confirm reveal"),
