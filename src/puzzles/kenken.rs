@@ -1,6 +1,6 @@
 //! KenKen / Calcudoku: N×N Latin square with 4-connected operation cages.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -8,6 +8,7 @@ use utoipa::ToSchema;
 
 use crate::puzzles::{
     BudgetExceeded, PlayAction, PlayError, PlayOutcome, ProgressStatus, SolverBudget, VerifyError,
+    parse_grid_key, sanitize_notes,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, JsonSchema, PartialEq, Eq)]
@@ -38,6 +39,9 @@ pub struct KenKenSolution {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct KenKenState {
     pub grid: Vec<Vec<Option<u8>>>,
+    /// Optional sparse map of `"r,c"` cell keys to sorted unique candidate note digits (`1..=size`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub notes: BTreeMap<String, Vec<u8>>,
 }
 
 fn is_four_connected(cells: &[[usize; 2]]) -> bool {
@@ -522,7 +526,10 @@ pub fn initial_state(puzzle: &KenKenPuzzle) -> KenKenState {
             grid[r][c] = Some(cage.target as u8);
         }
     }
-    KenKenState { grid }
+    KenKenState {
+        grid,
+        notes: BTreeMap::new(),
+    }
 }
 
 pub fn apply_action(
@@ -534,7 +541,7 @@ pub fn apply_action(
     let n = puzzle.size;
     match action {
         PlayAction::SaveState { state_data } => {
-            let next: KenKenState = serde_json::from_value(state_data)
+            let mut next: KenKenState = serde_json::from_value(state_data)
                 .map_err(|e| PlayError::BadRequest(format!("invalid kenken state: {e}")))?;
             if next.grid.len() != n || next.grid.iter().any(|r| r.len() != n) {
                 return Err(PlayError::BadRequest(format!("state grid must be {n}x{n}")));
@@ -560,6 +567,10 @@ pub fn apply_action(
                     )));
                 }
             }
+            next.notes = sanitize_notes(next.notes, n as u8, |key| {
+                let (r, c) = parse_grid_key(key, n)?;
+                Some(next.grid[r][c].is_none())
+            })?;
             let solved =
                 (0..n).all(|r| (0..n).all(|c| next.grid[r][c] == Some(solution.grid[r][c])));
             Ok((
@@ -594,6 +605,7 @@ pub fn apply_action(
                 .ok_or_else(|| PlayError::BadRequest("board is already complete".to_string()))?;
             let (r, c) = target;
             state.grid[r][c] = Some(solution.grid[r][c]);
+            state.notes.remove(&format!("{r},{c}"));
             let solved =
                 (0..n).all(|rr| (0..n).all(|cc| state.grid[rr][cc] == Some(solution.grid[rr][cc])));
             let mut out = PlayOutcome::simple(if solved {
@@ -714,5 +726,51 @@ mod tests {
         )
         .unwrap();
         assert_eq!(win.status, ProgressStatus::Solved);
+
+        // Candidate notes: canonicalized, stripped on fixed '=' and filled cells, cleared by Hint,
+        // ignored by Check, preserved in Reset snapshot, and rejected when invalid.
+        let (st_notes, _) = apply_action(
+            &p,
+            &s,
+            initial_state(&p),
+            PlayAction::SaveState {
+                state_data: serde_json::json!({
+                    "grid": [[null, null, 3], [null, null, null], [null, null, null]],
+                    "notes": { "0,0": [2, 1], "0,2": [1], "1,1": [3, 1] }
+                }),
+            },
+        )
+        .unwrap();
+        assert_eq!(st_notes.notes.get("0,0"), Some(&vec![1, 2]));
+        assert!(!st_notes.notes.contains_key("0,2"));
+        assert_eq!(st_notes.notes.get("1,1"), Some(&vec![1, 3]));
+
+        let (st_notes, chk) = apply_action(&p, &s, st_notes, PlayAction::Check).unwrap();
+        assert_eq!(chk.wrong_cells, Some(vec![]));
+
+        let (st_notes, _) = apply_action(&p, &s, st_notes, PlayAction::Hint).unwrap();
+        assert_eq!(st_notes.grid[0][0], Some(1));
+        assert!(!st_notes.notes.contains_key("0,0"));
+        assert_eq!(st_notes.notes.get("1,1"), Some(&vec![1, 3]));
+
+        let (reset_notes, reset_out) = apply_action(&p, &s, st_notes, PlayAction::Reset).unwrap();
+        assert!(reset_notes.notes.is_empty());
+        assert_eq!(
+            reset_out.previous_state_data.unwrap()["notes"]["1,1"],
+            serde_json::json!([1, 3])
+        );
+
+        let bad_note = apply_action(
+            &p,
+            &s,
+            reset_notes,
+            PlayAction::SaveState {
+                state_data: serde_json::json!({
+                    "grid": [[null, null, 3], [null, null, null], [null, null, null]],
+                    "notes": { "0,0": [4] }
+                }),
+            },
+        );
+        assert!(matches!(bad_note, Err(PlayError::BadRequest(_))));
     }
 }

@@ -1,6 +1,7 @@
-import { createSignal, For } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { MiniSudokuPuzzle, MiniSudokuState } from "../../lib/games";
-import { DigitKeypad } from "../MathKeypad";
+import { clearCellNotes, toggleCellNote } from "../../lib/games";
+import { CellNotes, DigitKeypad } from "../MathKeypad";
 
 export function MiniSudokuBoard(props: {
   puzzle: MiniSudokuPuzzle;
@@ -10,10 +11,12 @@ export function MiniSudokuBoard(props: {
   onChangeState: (next: MiniSudokuState) => void;
 }) {
   const [selected, setSelected] = createSignal<[number, number] | null>(null);
+  const [pencilMode, setPencilMode] = createSignal(false);
 
   const size = () => props.puzzle.size;
   const boxRows = () => 2;
   const boxCols = () => (props.puzzle.size === 4 ? 2 : 3);
+  const notesMap = () => props.state.notes ?? {};
 
   const selectedValue = () => {
     const sel = selected();
@@ -21,20 +24,56 @@ export function MiniSudokuBoard(props: {
     return props.state.grid[sel[0]]?.[sel[1]] ?? null;
   };
 
+  const selectedNotes = createMemo(() => {
+    const sel = selected();
+    if (!sel) return new Set<number>();
+    if (props.state.grid[sel[0]]?.[sel[1]] != null) return new Set<number>();
+    return new Set(notesMap()[`${sel[0]},${sel[1]}`] ?? []);
+  });
+
   function selectCell(r: number, c: number) {
     setSelected([r, c]);
   }
 
-  function placeDigit(digit: number | null) {
+  function handleDigit(digit: number) {
     if (props.disabled) return;
     const sel = selected();
     if (!sel) return;
     const [r, c] = sel;
     if (props.puzzle.givens[r]?.[c] != null) return;
+    const key = `${r},${c}`;
+    if (pencilMode()) {
+      if (props.state.grid[r]?.[c] != null) return;
+      const nextNotes = toggleCellNote(props.state.notes, key, digit);
+      props.onChangeState(
+        nextNotes ? { grid: props.state.grid, notes: nextNotes } : { grid: props.state.grid },
+      );
+      return;
+    }
     const nextGrid = props.state.grid.map((row, ri) =>
       ri === r ? row.map((val, ci) => (ci === c ? digit : val)) : row.slice(),
     );
-    props.onChangeState({ grid: nextGrid });
+    const nextNotes = clearCellNotes(props.state.notes, key);
+    props.onChangeState(nextNotes ? { grid: nextGrid, notes: nextNotes } : { grid: nextGrid });
+  }
+
+  function clearSelected() {
+    if (props.disabled) return;
+    const sel = selected();
+    if (!sel) return;
+    const [r, c] = sel;
+    if (props.puzzle.givens[r]?.[c] != null) return;
+    const key = `${r},${c}`;
+    const hasVal = props.state.grid[r]?.[c] != null;
+    const hasNotes = (notesMap()[key]?.length ?? 0) > 0;
+    if (!hasVal && !hasNotes) return;
+    const nextGrid = hasVal
+      ? props.state.grid.map((row, ri) =>
+          ri === r ? row.map((val, ci) => (ci === c ? null : val)) : row.slice(),
+        )
+      : props.state.grid;
+    const nextNotes = clearCellNotes(props.state.notes, key);
+    props.onChangeState(nextNotes ? { grid: nextGrid, notes: nextNotes } : { grid: nextGrid });
   }
 
   const indices = () => Array.from({ length: size() }, (_, i) => i);
@@ -55,6 +94,7 @@ export function MiniSudokuBoard(props: {
               {(c) => {
                 const isGiven = () => props.puzzle.givens[r]?.[c] != null;
                 const val = () => props.state.grid[r]?.[c] ?? null;
+                const cellNotes = () => (val() == null ? notesMap()[`${r},${c}`] ?? [] : []);
                 const isSelected = () => {
                   const s = selected();
                   return s !== null && s[0] === r && s[1] === c;
@@ -85,10 +125,19 @@ export function MiniSudokuBoard(props: {
                               ? "bg-base-200/70 text-base-content"
                               : "bg-base-100 text-primary",
                     ]}
-                    aria-label={`Row ${r + 1} column ${c + 1}${val() != null ? ` value ${val()}` : " empty"}${isGiven() ? " given" : ""}`}
+                    aria-label={`Row ${r + 1} column ${c + 1}${val() != null ? ` value ${val()}` : ` empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isGiven() ? " given" : ""}`}
                     onClick={() => selectCell(r, c)}
                   >
-                    {val() ?? ""}
+                    <Show
+                      when={val() != null}
+                      fallback={
+                        <Show when={cellNotes().length > 0}>
+                          <CellNotes max={size()} notes={cellNotes()} />
+                        </Show>
+                      }
+                    >
+                      {val()}
+                    </Show>
                   </button>
                 );
               }}
@@ -100,8 +149,11 @@ export function MiniSudokuBoard(props: {
       <DigitKeypad
         max={size()}
         disabled={props.disabled}
-        onDigit={(d) => placeDigit(d)}
-        onClear={() => placeDigit(null)}
+        pencilMode={pencilMode()}
+        activeNotes={selectedNotes()}
+        onTogglePencil={() => setPencilMode((v) => !v)}
+        onDigit={handleDigit}
+        onClear={clearSelected}
       />
     </div>
   );

@@ -73,6 +73,7 @@ export const GAME_LIST: GameMeta[] = [
       "Use digits 1 through N once per row and once per column.",
       "Each outlined cage's digits must combine with its operator to hit the target.",
       "Single-cell cages are fixed starting values.",
+      "Toggle Notes (or press P) to jot candidate numbers inside empty cells.",
     ],
   },
   {
@@ -83,6 +84,7 @@ export const GAME_LIST: GameMeta[] = [
     rules: [
       "Place digits 1 through N once in every row, column, and bold box.",
       "4×4 boards use 2×2 boxes; 6×6 boards use 2×3 boxes.",
+      "Toggle Notes (or press P) to jot candidate numbers inside empty cells.",
     ],
   },
   {
@@ -104,6 +106,7 @@ export const GAME_LIST: GameMeta[] = [
     rules: [
       "Place each digit 1 through 9 once across the 9 circles.",
       "Connected circles cannot hold consecutive numbers (no ±1 neighbors).",
+      "Toggle Notes (or press P) to jot candidate numbers inside empty circles.",
     ],
   },
   {
@@ -183,4 +186,36 @@ export function extractApiError(error: unknown, fallback: string): string {
     if (typeof msg === "string" && msg.length > 0) return msg;
   }
   return fallback;
+}
+
+export type CellNotesMap = Record<string, number[]>;
+
+export function toggleCellNote(
+  notes: CellNotesMap | undefined,
+  key: string,
+  digit: number,
+): CellNotesMap | undefined {
+  const current = notes?.[key] ?? [];
+  const nextDigits = current.includes(digit)
+    ? current.filter((d) => d !== digit)
+    : [...current, digit].sort((a, b) => a - b);
+  const next: CellNotesMap = { ...(notes ?? {}) };
+  if (nextDigits.length === 0) {
+    delete next[key];
+  } else {
+    next[key] = nextDigits;
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+export function clearCellNotes(
+  notes: CellNotesMap | undefined,
+  key: string,
+): CellNotesMap | undefined {
+  if (!notes || !(key in notes)) {
+    return notes && Object.keys(notes).length > 0 ? notes : undefined;
+  }
+  const next: CellNotesMap = { ...notes };
+  delete next[key];
+  return Object.keys(next).length > 0 ? next : undefined;
 }

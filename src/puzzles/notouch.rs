@@ -1,7 +1,7 @@
 //! No-Touch 1-9 (Non-Consecutive Graph): place digits 1..=9 on 9 connected nodes
 //! such that no two edge-connected nodes have consecutive values (`|a - b| != 1`).
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -9,6 +9,7 @@ use utoipa::ToSchema;
 
 use crate::puzzles::{
     BudgetExceeded, PlayAction, PlayError, PlayOutcome, ProgressStatus, SolverBudget, VerifyError,
+    sanitize_notes,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, JsonSchema, PartialEq, Eq)]
@@ -45,6 +46,9 @@ pub struct NoTouchSolution {
 pub struct NoTouchState {
     /// Length-9 array of currently placed digits (`null` = empty).
     pub values: Vec<Option<u8>>,
+    /// Optional sparse map of `"0".."8"` node keys to sorted unique candidate note digits (`1..=9`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub notes: BTreeMap<String, Vec<u8>>,
 }
 
 fn passes_through_node(a: &NoTouchNode, b: &NoTouchNode, c: &NoTouchNode) -> bool {
@@ -379,6 +383,7 @@ fn solve_notouch(
 pub fn initial_state(puzzle: &NoTouchPuzzle) -> NoTouchState {
     NoTouchState {
         values: puzzle.nodes.iter().map(|n| n.given).collect(),
+        notes: BTreeMap::new(),
     }
 }
 
@@ -390,7 +395,7 @@ pub fn apply_action(
 ) -> Result<(NoTouchState, PlayOutcome), PlayError> {
     match action {
         PlayAction::SaveState { state_data } => {
-            let next: NoTouchState = serde_json::from_value(state_data)
+            let mut next: NoTouchState = serde_json::from_value(state_data)
                 .map_err(|e| PlayError::BadRequest(format!("invalid no_touch state: {e}")))?;
             if next.values.len() != 9 {
                 return Err(PlayError::BadRequest(
@@ -421,6 +426,10 @@ pub fn apply_action(
                     seen |= bit;
                 }
             }
+            next.notes = sanitize_notes(next.notes, 9, |key| {
+                let idx: usize = key.parse().ok()?;
+                (idx < 9 && idx.to_string() == key).then(|| next.values[idx].is_none())
+            })?;
             let solved = (0..9).all(|i| next.values[i] == Some(solution.values[i]));
             Ok((
                 next,
@@ -460,6 +469,7 @@ pub fn apply_action(
                 }
             }
             state.values[idx] = Some(val);
+            state.notes.remove(&idx.to_string());
             let solved = (0..9).all(|i| state.values[i] == Some(solution.values[i]));
             let mut out = PlayOutcome::simple(if solved {
                 ProgressStatus::Solved
@@ -646,5 +656,48 @@ mod tests {
         )
         .unwrap();
         assert_eq!(win.status, ProgressStatus::Solved);
+
+        // Candidate notes may repeat across multiple nodes (and even mention already-placed digits)
+        // without triggering value-uniqueness errors; Hint clears target node notes; invalid keys fail.
+        let (st_notes, _) = apply_action(
+            &p,
+            &s,
+            initial_state(&p),
+            PlayAction::SaveState {
+                state_data: serde_json::json!({
+                    "values": [1, null, 5, null, null, null, null, null, null],
+                    "notes": {
+                        "0": [2],
+                        "1": [9, 5],
+                        "2": [9],
+                        "3": [5, 4]
+                    }
+                }),
+            },
+        )
+        .unwrap();
+        assert!(!st_notes.notes.contains_key("0"));
+        assert!(!st_notes.notes.contains_key("2"));
+        assert_eq!(st_notes.notes.get("1"), Some(&vec![5, 9]));
+        assert_eq!(st_notes.notes.get("3"), Some(&vec![4, 5]));
+
+        let (st_notes, _) = apply_action(&p, &s, st_notes, PlayAction::Hint).unwrap();
+        assert_eq!(st_notes.values[1], Some(5));
+        assert_eq!(st_notes.values[2], None);
+        assert!(!st_notes.notes.contains_key("1"));
+        assert_eq!(st_notes.notes.get("3"), Some(&vec![4, 5]));
+
+        let bad_node_key = apply_action(
+            &p,
+            &s,
+            st_notes,
+            PlayAction::SaveState {
+                state_data: serde_json::json!({
+                    "values": [1, null, null, null, null, null, null, null, null],
+                    "notes": { "01": [2] }
+                }),
+            },
+        );
+        assert!(matches!(bad_node_key, Err(PlayError::BadRequest(_))));
     }
 }

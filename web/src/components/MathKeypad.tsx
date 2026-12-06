@@ -1,15 +1,80 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, For, onSettled, Show } from "solid-js";
 import type { NerdleMark } from "../lib/games";
 import { formatMathSymbol } from "../lib/games";
+
+export function CellNotes(props: {
+  max: number;
+  notes: number[];
+  compact?: boolean;
+  inverted?: boolean;
+}) {
+  const slots = () => Array.from({ length: props.max }, (_, i) => i + 1);
+  const noteSet = createMemo(() => new Set(props.notes));
+  const colsClass = () => (props.max <= 4 ? "grid-cols-2" : "grid-cols-3");
+
+  return (
+    <span
+      aria-hidden="true"
+      class={[
+        "grid place-items-center font-semibold tabular-nums leading-none select-none pointer-events-none",
+        colsClass(),
+        props.compact
+          ? "size-7 sm:size-8 text-[8px] sm:text-[9px]"
+          : props.max <= 4
+            ? "w-full h-full p-1 text-[11px] sm:text-xs"
+            : "w-full h-full px-1 py-0.5 text-[9px] sm:text-[10px]",
+        props.inverted ? "text-primary-content/90" : "text-muted",
+      ]}
+    >
+      <For each={slots()}>{(d) => <span>{noteSet().has(d) ? d : ""}</span>}</For>
+    </span>
+  );
+}
 
 export function DigitKeypad(props: {
   max: number;
   disabled?: boolean;
   usedDigits?: Set<number>;
+  pencilMode?: boolean;
+  activeNotes?: ReadonlySet<number>;
+  onTogglePencil?: () => void;
   onDigit: (digit: number) => void;
   onClear: () => void;
 }) {
   const digits = () => Array.from({ length: props.max }, (_, i) => i + 1);
+
+  onSettled(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (props.disabled) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest("input, textarea, select, [contenteditable]")
+      ) {
+        return;
+      }
+      if (e.key >= "1" && e.key <= "9") {
+        const digit = Number(e.key);
+        if (digit <= props.max) {
+          if (props.pencilMode && e.repeat) return;
+          e.preventDefault();
+          props.onDigit(digit);
+        }
+      } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+        e.preventDefault();
+        props.onClear();
+      } else if (
+        props.onTogglePencil &&
+        (e.key === "p" || e.key === "P" || e.key === "n" || e.key === "N")
+      ) {
+        if (e.repeat) return;
+        e.preventDefault();
+        props.onTogglePencil();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   return (
     <div
@@ -17,6 +82,29 @@ export function DigitKeypad(props: {
       role="group"
       aria-label="Number keypad"
     >
+      <Show when={props.onTogglePencil}>
+        <div class="flex items-center justify-between gap-2 pb-2">
+          <button
+            type="button"
+            disabled={props.disabled}
+            aria-pressed={props.pencilMode ? "true" : "false"}
+            class={[
+              "btn btn-sm min-h-10 gap-1.5 font-semibold touch-manipulation",
+              props.pencilMode
+                ? "btn-primary"
+                : "btn-outline bg-base-100 border-base-300 text-base-content",
+            ]}
+            onClick={() => props.onTogglePencil?.()}
+          >
+            <span aria-hidden="true">✎</span>
+            <span>{props.pencilMode ? "Notes: On" : "Notes"}</span>
+          </button>
+          <span class="text-xs text-muted">
+            {props.pencilMode ? "Tap digits to toggle notes" : "Tap digits to place"}
+          </span>
+        </div>
+      </Show>
+
       <div
         class={[
           "grid gap-2",
@@ -30,13 +118,23 @@ export function DigitKeypad(props: {
         <For each={digits()}>
           {(digit) => {
             const isUsed = () => props.usedDigits?.has(digit) ?? false;
+            const isActiveNote = () =>
+              Boolean(props.pencilMode && props.activeNotes?.has(digit));
             return (
               <button
                 type="button"
                 disabled={props.disabled}
                 class={[
                   "btn min-h-12 text-lg font-bold touch-manipulation",
-                  isUsed() ? "btn-ghost bg-base-200/80 text-muted" : "btn-outline bg-base-100",
+                  isActiveNote()
+                    ? "btn-primary btn-soft border-primary"
+                    : props.pencilMode
+                      ? isUsed()
+                        ? "btn-outline border-dashed bg-base-200/70 text-muted border-base-300"
+                        : "btn-outline border-dashed bg-base-100"
+                      : isUsed()
+                        ? "btn-ghost bg-base-200/80 text-muted"
+                        : "btn-outline bg-base-100",
                 ]}
                 aria-label={`Enter ${digit}`}
                 onClick={() => props.onDigit(digit)}

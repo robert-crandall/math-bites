@@ -10,6 +10,8 @@ pub mod nerdle;
 pub mod notouch;
 pub mod sudoku;
 
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -315,6 +317,53 @@ impl PlayOutcome {
 pub enum PlayError {
     BadRequest(String),
     Conflict(String),
+}
+
+pub(crate) fn parse_grid_key(key: &str, size: usize) -> Option<(usize, usize)> {
+    let (rs, cs) = key.split_once(',')?;
+    let r: usize = rs.parse().ok()?;
+    let c: usize = cs.parse().ok()?;
+    (r < size && c < size && format!("{r},{c}") == key).then_some((r, c))
+}
+
+/// Validate and canonicalize sparse candidate notes (`cell_key -> sorted unique digits`).
+///
+/// `cell_status(key)` returns `None` for malformed/out-of-bounds keys, `Some(true)` for empty cells
+/// (notes allowed), and `Some(false)` for occupied/fixed cells (notes are stripped).
+pub(crate) fn sanitize_notes(
+    notes: BTreeMap<String, Vec<u8>>,
+    max_digit: u8,
+    cell_status: impl Fn(&str) -> Option<bool>,
+) -> Result<BTreeMap<String, Vec<u8>>, PlayError> {
+    let mut clean = BTreeMap::new();
+    for (key, mut digits) in notes {
+        let Some(is_empty) = cell_status(&key) else {
+            return Err(PlayError::BadRequest(format!(
+                "invalid note cell key '{key}'"
+            )));
+        };
+        let mut seen = 0u16;
+        for &d in &digits {
+            if !(1..=max_digit).contains(&d) {
+                return Err(PlayError::BadRequest(format!(
+                    "note digit {d} at cell '{key}' out of range 1..={max_digit}"
+                )));
+            }
+            let bit = 1u16 << d;
+            if seen & bit != 0 {
+                return Err(PlayError::BadRequest(format!(
+                    "duplicate note digit {d} at cell '{key}'"
+                )));
+            }
+            seen |= bit;
+        }
+        if !is_empty || digits.is_empty() {
+            continue;
+        }
+        digits.sort_unstable();
+        clean.insert(key, digits);
+    }
+    Ok(clean)
 }
 
 fn canonicalize_for_fingerprint(
