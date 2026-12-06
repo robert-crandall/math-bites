@@ -7,22 +7,32 @@ export function CellNotes(props: {
   notes: number[];
   compact?: boolean;
   inverted?: boolean;
+  insetClass?: string;
 }) {
   const slots = () => Array.from({ length: props.max }, (_, i) => i + 1);
   const noteSet = createMemo(() => new Set(props.notes));
-  const colsClass = () => (props.max <= 4 ? "grid-cols-2" : "grid-cols-3");
+  const gridTrackClass = () =>
+    props.max <= 4
+      ? "grid-cols-2 grid-rows-2"
+      : props.max <= 6
+        ? "grid-cols-3 grid-rows-2"
+        : "grid-cols-3 grid-rows-3";
 
   return (
     <span
       aria-hidden="true"
       class={[
         "grid place-items-center font-semibold tabular-nums leading-none select-none pointer-events-none",
-        colsClass(),
+        gridTrackClass(),
         props.compact
           ? "size-7 sm:size-8 text-[8px] sm:text-[9px]"
-          : props.max <= 4
-            ? "w-full h-full p-1 text-[11px] sm:text-xs"
-            : "w-full h-full px-1 py-0.5 text-[9px] sm:text-[10px]",
+          : "absolute",
+        !props.compact ? (props.insetClass ?? "inset-0") : "",
+        !props.compact
+          ? props.max <= 4
+            ? "p-1 text-[11px] sm:text-xs"
+            : "px-1 py-0.5 text-[9px] sm:text-[10px]"
+          : "",
         props.inverted ? "text-primary-content/90" : "text-muted",
       ]}
     >

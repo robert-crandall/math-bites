@@ -84,73 +84,75 @@ export function MiniSudokuBoard(props: {
 
   return (
     <div class="flex flex-col items-center gap-4 w-full">
-      <div
-        class={[
-          "grid w-full max-w-sm border-2 border-base-content/70 rounded-lg overflow-hidden bg-base-100 shadow-xs",
-          size() === 4 ? "grid-cols-4" : "grid-cols-6",
-        ]}
-        role="grid"
-        aria-label={`${size()} by ${size()} Mini Sudoku board`}
-      >
-        <For each={indices()}>
-          {(r) => (
-            <For each={indices()}>
-              {(c) => {
-                const isGiven = () => props.puzzle.givens[r]?.[c] != null;
-                const val = () => props.state.grid[r]?.[c] ?? null;
-                const cellNotes = () => (val() == null ? notesMap()[`${r},${c}`] ?? [] : []);
-                const isSelected = () => {
-                  const s = selected();
-                  return s !== null && s[0] === r && s[1] === c;
-                };
-                const isWrong = () => props.wrongCells.has(`${r},${c}`);
-                const isSameNum = () => {
-                  const sv = selectedValue();
-                  return sv !== null && val() === sv && !isSelected();
-                };
-                const thickRight = () => (c + 1) % boxCols() === 0 && c + 1 < size();
-                const thickBottom = () => (r + 1) % boxRows() === 0 && r + 1 < size();
+      <div class="relative w-full max-w-sm aspect-square border-2 border-base-content/70 rounded-lg overflow-hidden bg-base-100 shadow-xs">
+        <div
+          class={[
+            "absolute inset-0 grid",
+            size() === 4 ? "grid-cols-4 grid-rows-4" : "grid-cols-6 grid-rows-6",
+          ]}
+          role="grid"
+          aria-label={`${size()} by ${size()} Mini Sudoku board`}
+        >
+          <For each={indices()}>
+            {(r) => (
+              <For each={indices()}>
+                {(c) => {
+                  const isGiven = () => props.puzzle.givens[r]?.[c] != null;
+                  const val = () => props.state.grid[r]?.[c] ?? null;
+                  const cellNotes = () => (val() == null ? notesMap()[`${r},${c}`] ?? [] : []);
+                  const isSelected = () => {
+                    const s = selected();
+                    return s !== null && s[0] === r && s[1] === c;
+                  };
+                  const isWrong = () => props.wrongCells.has(`${r},${c}`);
+                  const isSameNum = () => {
+                    const sv = selectedValue();
+                    return sv !== null && val() === sv && !isSelected();
+                  };
+                  const thickRight = () => (c + 1) % boxCols() === 0 && c + 1 < size();
+                  const thickBottom = () => (r + 1) % boxRows() === 0 && r + 1 < size();
 
-                return (
-                  <button
-                    type="button"
-                    class={[
-                      "aspect-square flex items-center justify-center text-xl font-bold border border-base-300 transition-colors touch-manipulation cursor-pointer",
-                      size() === 6 ? "text-lg" : "text-2xl",
-                      thickRight() ? "border-r-2 border-r-base-content/70" : "",
-                      thickBottom() ? "border-b-2 border-b-base-content/70" : "",
-                      isSelected()
-                        ? "bg-primary/20 text-base-content ring-2 ring-inset ring-primary"
-                        : isWrong()
-                          ? "bg-error/20 text-error"
-                          : isSameNum()
-                            ? "bg-primary/10"
-                            : isGiven()
-                              ? "bg-base-200/70 text-base-content"
-                              : "bg-base-100 text-primary",
-                    ]}
-                    aria-label={`Row ${r + 1} column ${c + 1}${val() != null ? ` value ${val()}` : ` empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isGiven() ? " given" : ""}`}
-                    onClick={(e) => {
-                      e.currentTarget.focus({ preventScroll: true });
-                      selectCell(r, c);
-                    }}
-                  >
-                    <Show
-                      when={val() != null}
-                      fallback={
-                        <Show when={cellNotes().length > 0}>
-                          <CellNotes max={size()} notes={cellNotes()} />
-                        </Show>
-                      }
+                  return (
+                    <button
+                      type="button"
+                      class={[
+                        "relative w-full h-full min-w-0 min-h-0 overflow-hidden flex items-center justify-center text-xl font-bold border border-base-300 transition-colors touch-manipulation cursor-pointer focus-visible:z-10",
+                        size() === 6 ? "text-lg" : "text-2xl",
+                        thickRight() ? "border-r-2 border-r-base-content/70" : "",
+                        thickBottom() ? "border-b-2 border-b-base-content/70" : "",
+                        isSelected()
+                          ? "bg-primary/20 text-base-content ring-2 ring-inset ring-primary"
+                          : isWrong()
+                            ? "bg-error/20 text-error"
+                            : isSameNum()
+                              ? "bg-primary/10"
+                              : isGiven()
+                                ? "bg-base-200/70 text-base-content"
+                                : "bg-base-100 text-primary",
+                      ]}
+                      aria-label={`Row ${r + 1} column ${c + 1}${val() != null ? ` value ${val()}` : ` empty${cellNotes().length > 0 ? `, notes ${cellNotes().join(" ")}` : ""}`}${isGiven() ? " given" : ""}`}
+                      onClick={(e) => {
+                        e.currentTarget.focus({ preventScroll: true });
+                        selectCell(r, c);
+                      }}
                     >
-                      {val()}
-                    </Show>
-                  </button>
-                );
-              }}
-            </For>
-          )}
-        </For>
+                      <Show
+                        when={val() != null}
+                        fallback={
+                          <Show when={cellNotes().length > 0}>
+                            <CellNotes max={size()} notes={cellNotes()} />
+                          </Show>
+                        }
+                      >
+                        {val()}
+                      </Show>
+                    </button>
+                  );
+                }}
+              </For>
+            )}
+          </For>
+        </div>
       </div>
 
       <DigitKeypad

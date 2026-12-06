@@ -578,6 +578,17 @@ describe("Math Bites gameplay flows", () => {
     cell01().dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
     flush();
     expect(sudokuState().notes).toEqual({ "0,1": [2, 3] });
+    const sudokuGrid = sHost.querySelector('[role="grid"]') as HTMLElement;
+    expect(sudokuGrid.parentElement?.className).toContain("aspect-square");
+    expect(sudokuGrid.parentElement?.className).toContain("relative");
+    expect(sudokuGrid.className).toContain("grid-rows-4");
+    expect(cell01().className).toContain("relative");
+    expect(cell01().className).toContain("focus-visible:z-10");
+    expect(cell01().className).not.toContain("aspect-square");
+    const sudokuNotesOverlay = cell01().querySelector('[aria-hidden="true"]') as HTMLElement;
+    expect(sudokuNotesOverlay.className).toContain("absolute");
+    expect(sudokuNotesOverlay.className).toContain("grid-rows-2");
+    expect(sudokuNotesOverlay.className).not.toContain("h-full");
 
     const outsideBtn = document.createElement("button");
     document.body.appendChild(outsideBtn);
@@ -638,6 +649,18 @@ describe("Math Bites gameplay flows", () => {
     (kHost.querySelector('button[aria-label="Enter 2"]') as HTMLButtonElement).click();
     flush();
     expect(kkState().notes).toEqual({ "0,0": [1, 2] });
+    const kkGrid = kHost.querySelector('[role="grid"]') as HTMLElement;
+    expect(kkGrid.parentElement?.className).toContain("aspect-square");
+    expect(kkGrid.parentElement?.className).toContain("relative");
+    expect(kkGrid.className).toContain("grid-rows-3");
+    const kkCell = kHost.querySelector('button[aria-label^="Row 1 column 1"]') as HTMLButtonElement;
+    expect(kkCell.className).toContain("relative");
+    expect(kkCell.className).toContain("focus-visible:z-10");
+    expect(kkCell.className).not.toContain("aspect-square");
+    const kkNotesOverlay = kkCell.querySelector('[aria-hidden="true"]') as HTMLElement;
+    expect(kkNotesOverlay.className).toContain("absolute");
+    expect(kkNotesOverlay.className).toContain("grid-rows-2");
+    expect(kkNotesOverlay.className).not.toContain("h-full");
     d2();
     kHost.remove();
 
@@ -678,6 +701,11 @@ describe("Math Bites gameplay flows", () => {
     flush();
     expect(ntState().values[2]).toBe(5);
     expect(ntState().notes).toEqual({ "1": [5] });
+    const ntNotesOverlay = nHost.querySelector(
+      'button[aria-label^="Node 2"] [aria-hidden="true"]',
+    ) as HTMLElement;
+    expect(ntNotesOverlay.className).not.toContain("absolute");
+    expect(ntNotesOverlay.className).toContain("grid-rows-3");
     d3();
     nHost.remove();
   });
