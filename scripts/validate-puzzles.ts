@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { ALL_GAME_TYPES, type GameType } from "../src/puzzles";
 import {
@@ -124,7 +124,39 @@ export function validateFilesOnDisk(
         });
         continue;
       }
+      const previousTarget = targetPathsByGame.get(gt);
+      if (previousTarget && previousTarget.filePath !== resolvedPath) {
+        errors.push({
+          file: rawPath,
+          gameType: gt,
+          index: null,
+          title: null,
+          path: "",
+          code: "duplicate_game_file",
+          message: `multiple files supplied for '${gt}'; specify only one file per game`,
+        });
+        continue;
+      }
       targetPathsByGame.set(gt, { filePath: resolvedPath, fileLabel: rawPath });
+    }
+  } else if (existsSync(puzzlesDir)) {
+    const canonicalNames = new Set(ALL_GAME_TYPES.map((gt) => `${gt}.json`));
+    const entries = readdirSync(puzzlesDir, { recursive: true, withFileTypes: true });
+    for (const ent of entries) {
+      if (ent.isDirectory()) continue;
+      const fullPath = resolve(ent.parentPath, ent.name);
+      const relFromPuzzles = relative(puzzlesDir, fullPath).replaceAll("\\", "/");
+      if (!canonicalNames.has(relFromPuzzles)) {
+        errors.push({
+          file: `puzzles/${relFromPuzzles}`,
+          gameType: null,
+          index: null,
+          title: null,
+          path: "",
+          code: "unknown_game_file",
+          message: `unexpected file 'puzzles/${relFromPuzzles}' in puzzles/ (allowed: ${ALL_GAME_TYPES.map((g) => `${g}.json`).join(", ")})`,
+        });
+      }
     }
   }
 
@@ -192,13 +224,12 @@ export function validateStagedIndex(cwd: string): ValidationReport {
   let verifiedPuzzles = 0;
   let totalCorpusPuzzles = 0;
 
-  const stagedLines = gitStdout(repoRoot, ["diff", "--cached", "--name-only"])
-    .split(/\r?\n/)
-    .map((l) => l.trim())
+  const stagedLines = gitStdout(repoRoot, ["diff", "--cached", "--name-only", "-z"])
+    .split("\0")
     .filter(Boolean);
 
   const isEngineOrValidatorPath = (p: string) =>
-    p.startsWith("src/puzzles/") ||
+    (p.startsWith("src/puzzles/") && !p.endsWith(".test.ts")) ||
     p === "scripts/puzzle-corpus.ts" ||
     p === "scripts/validate-puzzles.ts";
 
@@ -227,13 +258,14 @@ export function validateStagedIndex(cwd: string): ValidationReport {
   const unstagedCodePaths = gitStdout(repoRoot, [
     "diff",
     "--name-only",
+    "-z",
     "--",
     "src/puzzles",
+    ":!src/puzzles/*.test.ts",
     "scripts/puzzle-corpus.ts",
     "scripts/validate-puzzles.ts",
   ])
-    .split(/\r?\n/)
-    .map((l) => l.trim())
+    .split("\0")
     .filter(Boolean);
   for (const unstaged of unstagedCodePaths) {
     errors.push({
@@ -249,9 +281,8 @@ export function validateStagedIndex(cwd: string): ValidationReport {
 
   // Enumerate all paths currently present in the git index under puzzles/.
   const indexPaths = new Set<string>(
-    gitStdout(repoRoot, ["ls-files", "--", "puzzles"])
-      .split(/\r?\n/)
-      .map((l) => l.trim())
+    gitStdout(repoRoot, ["ls-files", "-z", "--", "puzzles"])
+      .split("\0")
       .filter(Boolean),
   );
 

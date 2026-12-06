@@ -158,9 +158,9 @@ function validateMetadata(raw: unknown): {
   return {
     entry: {
       difficulty: raw.difficulty as Difficulty,
-      title: (raw.title as string | null | undefined) ?? null,
-      authorNote: (raw.authorNote as string | null | undefined) ?? null,
-      tags: (raw.tags as string[] | undefined) ?? [],
+      title: typeof raw.title === "string" ? raw.title.trim() || null : null,
+      authorNote: typeof raw.authorNote === "string" ? raw.authorNote.trim() || null : null,
+      tags: Array.isArray(raw.tags) ? (raw.tags as string[]).map((t) => t.trim()) : [],
       puzzleData: raw.puzzleData,
       solutionData: raw.solutionData,
     },

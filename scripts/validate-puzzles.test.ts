@@ -2,9 +2,9 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolvePuzzlesDir } from "./puzzle-corpus";
-import { validateFilesOnDisk, validateStagedIndex } from "./validate-puzzles";
+import { runCli, validateFilesOnDisk, validateStagedIndex } from "./validate-puzzles";
 
 const tempDirs: string[] = [];
 
@@ -82,10 +82,25 @@ describe("puzzle corpus validator", () => {
       report.errors.some((e) => e.code === "duplicate_fingerprint" && e.index === dupIdx),
     ).toBe(true);
 
+    // Passing two distinct files for the same game fails cleanly instead of silently ignoring the first.
+    const altDir = makeTempDir("math-bites-alt-");
+    const altNerdle = join(altDir, "nerdle.json");
+    writeFileSync(altNerdle, "[]");
+    const dupTarget = validateFilesOnDisk(dir, [nerdlePath, altNerdle], dir);
+    expect(dupTarget.ok).toBe(false);
+    expect(dupTarget.errors.some((e) => e.code === "duplicate_game_file")).toBe(true);
+
     // Passing a nonexistent explicit path fails cleanly instead of reading another file.
     const missingExplicit = validateFilesOnDisk(dir, [join(dir, "missing/nerdle.json")], dir);
     expect(missingExplicit.ok).toBe(false);
     expect(missingExplicit.errors.some((e) => e.code === "missing_game_file")).toBe(true);
+
+    // Stray file in puzzlesDir fails --all validation.
+    writeFileSync(join(dir, "stray_batch.json"), "[]");
+    const strayReport = validateFilesOnDisk(dir, null, dir);
+    expect(strayReport.ok).toBe(false);
+    expect(strayReport.errors.some((e) => e.code === "unknown_game_file")).toBe(true);
+    rmSync(join(dir, "stray_batch.json"));
 
     // Deleting a required game file fails even when targeting another file.
     rmSync(join(dir, "digits.json"));
@@ -104,6 +119,8 @@ describe("puzzle corpus validator", () => {
         encoding: "utf8",
         env: {
           ...process.env,
+          GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null",
+          GIT_CONFIG_NOSYSTEM: "1",
           GIT_AUTHOR_NAME: "Test",
           GIT_AUTHOR_EMAIL: "test@example.com",
           GIT_COMMITTER_NAME: "Test",
@@ -180,5 +197,21 @@ describe("puzzle corpus validator", () => {
     const deletedReport = validateStagedIndex(repo);
     expect(deletedReport.ok).toBe(false);
     expect(deletedReport.errors.some((e) => e.code === "missing_game_file")).toBe(true);
+  });
+
+  it("runCli supports --all, --json, --help, and rejects unknown flags", () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(runCli(["--all", "--json"])).toBe(0);
+      const parsed = JSON.parse(String(logSpy.mock.calls[0]?.[0])) as { ok: boolean };
+      expect(parsed.ok).toBe(true);
+
+      expect(runCli(["--help"])).toBe(0);
+      expect(runCli(["--bogus-flag"])).toBe(2);
+    } finally {
+      logSpy.mockRestore();
+      errSpy.mockRestore();
+    }
   });
 });

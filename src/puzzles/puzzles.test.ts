@@ -502,17 +502,102 @@ describe("all 8 games verification & gameplay", () => {
     expect(win.status).toBe("solved");
   });
 
-  it("pins deterministic 16-char IDs and verifies every puzzle in puzzles/*.json", () => {
-    const pinnedFirstIds: Record<string, string> = {
-      nerdle: "3aeb7ebb224c4b2f",
-      crossmath: "42ebd1d5813d0ccb",
-      no_touch: "96075b29668c56df",
-      equation_search: "ee1ab81b2da42d5d",
-      kenken: "02d0ee64855d3074",
-      mini_sudoku: "7847f1bc2b0b677f",
-      digits: "7123655a14d358d4",
-      make_1: "02b31c7c0d59a7ae",
-    };
+  it("pins deterministic 16-char IDs on fixed fixtures and verifies every puzzle in puzzles/*.json", () => {
+    const fixedFixtures: Array<{
+      gameType: (typeof ALL_GAME_TYPES)[number];
+      puzzleData: unknown;
+      solutionData: unknown;
+      expectedId: string;
+    }> = [
+      {
+        gameType: "nerdle",
+        puzzleData: { length: 6, maxGuesses: 6 },
+        solutionData: { equation: "9+8=17" },
+        expectedId: "3aeb7ebb224c4b2f",
+      },
+      {
+        gameType: "crossmath",
+        puzzleData: {
+          rows: 5,
+          cols: 5,
+          grid: [
+            ["", "+", "", "=", "10"],
+            ["*", null, "-", null, null],
+            ["2", null, "2", null, null],
+            ["=", null, "=", null, null],
+            ["6", "+", "", "=", "11"],
+          ],
+          tiles: ["3", "5", "7"],
+        },
+        solutionData: { values: { "0,0": "3", "0,2": "7", "4,2": "5" } },
+        expectedId: sha256Hex(
+          'crossmath\0{"cols":5,"grid":[["","+","","=","10"],["*",null,"-",null,null],["2",null,"2",null,null],["=",null,"=",null,null],["6","+","","=","11"]],"rows":5,"tiles":["3","5","7"]}\0{"values":{"0,0":"3","0,2":"7","4,2":"5"}}',
+        ).slice(0, 16),
+      },
+      {
+        gameType: "no_touch",
+        puzzleData: {
+          nodes: Array.from({ length: 9 }, (_, i) => ({
+            id: i,
+            x: i % 3,
+            y: Math.floor(i / 3),
+            given: i === 0 ? 1 : null,
+          })),
+          edges: [[0, 1], [1, 2]],
+        },
+        solutionData: { values: [1, 5, 9, 4, 8, 2, 7, 3, 6] },
+        expectedId: sha256Hex(
+          'no_touch\0{"edges":[[0,1],[1,2]],"nodes":[{"given":1,"id":0,"x":0,"y":0},{"given":null,"id":1,"x":1,"y":0},{"given":null,"id":2,"x":2,"y":0},{"given":null,"id":3,"x":0,"y":1},{"given":null,"id":4,"x":1,"y":1},{"given":null,"id":5,"x":2,"y":1},{"given":null,"id":6,"x":0,"y":2},{"given":null,"id":7,"x":1,"y":2},{"given":null,"id":8,"x":2,"y":2}]}\0{"values":[1,5,9,4,8,2,7,3,6]}',
+        ).slice(0, 16),
+      },
+      {
+        gameType: "equation_search",
+        puzzleData: { rows: 5, cols: 5, grid: [["1"]], targets: [8, 6] },
+        solutionData: { equations: [{ text: "3+3=6", start: [0, 0], end: [0, 4] }] },
+        expectedId: sha256Hex(
+          'equation_search\0{"cols":5,"grid":[["1"]],"rows":5,"targets":[6,8]}\0{"equations":[{"end":[0,4],"start":[0,0],"text":"3+3=6"}]}',
+        ).slice(0, 16),
+      },
+      {
+        gameType: "kenken",
+        puzzleData: {
+          size: 3,
+          cages: [{ target: 3, op: "=", cells: [[0, 0]] }],
+        },
+        solutionData: { grid: [[3]] },
+        expectedId: sha256Hex(
+          'kenken\0{"cages":[{"cells":[[0,0]],"op":"=","target":3}],"size":3}\0{"grid":[[3]]}',
+        ).slice(0, 16),
+      },
+      {
+        gameType: "mini_sudoku",
+        puzzleData: { size: 4, givens: [[1, null, null, 4]] },
+        solutionData: { grid: [[1, 2, 3, 4]] },
+        expectedId: sha256Hex(
+          'mini_sudoku\0{"givens":[[1,null,null,4]],"size":4}\0{"grid":[[1,2,3,4]]}',
+        ).slice(0, 16),
+      },
+      {
+        gameType: "digits",
+        puzzleData: { numbers: [2, 3, 5, 7, 11, 25], target: 230 },
+        solutionData: { steps: [{ left: 5, op: "-", right: 0 }] },
+        expectedId: sha256Hex('digits\0{"numbers":[2,3,5,7,11,25],"target":230}\0null').slice(0, 16),
+      },
+      {
+        gameType: "make_1",
+        puzzleData: { numbers: [10, 8, 6, 4] },
+        solutionData: { expression: "(10 - 8) / (6 - 4)" },
+        expectedId: sha256Hex('make_1\0{"numbers":[4,6,8,10]}\0null').slice(0, 16),
+      },
+    ];
+
+    for (const fx of fixedFixtures) {
+      const id = sha256Hex(fingerprintPayload(fx.gameType, fx.puzzleData, fx.solutionData)).slice(
+        0,
+        16,
+      );
+      expect(id, `pinned ID drift for ${fx.gameType}`).toBe(fx.expectedId);
+    }
 
     const seenIds = new Set<string>();
     const seenDedupe = new Set<string>();
@@ -527,11 +612,6 @@ describe("all 8 games verification & gameplay", () => {
         solutionData: unknown;
       }>;
       expect(items.length).toBeGreaterThan(0);
-
-      const firstId = sha256Hex(
-        fingerprintPayload(gt, items[0].puzzleData, items[0].solutionData),
-      ).slice(0, 16);
-      expect(firstId, `pinned ID drift for ${gt}[0]`).toBe(pinnedFirstIds[gt]);
 
       for (let i = 0; i < items.length; i += 1) {
         const item = items[i];

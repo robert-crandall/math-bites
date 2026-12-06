@@ -528,8 +528,12 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
     if (!current || current.rev !== expectedRev) {
       throw PlayError.conflict("Progress changed since reset — undo skipped");
     }
-    return applyAction(puzzle, { action: "save_state", stateData: previousStateData }, localDate)
-      .session;
+    return applyAction(
+      puzzle,
+      { action: "save_state", stateData: previousStateData },
+      localDate,
+      expectedRev,
+    ).session;
   }
 
   return {
