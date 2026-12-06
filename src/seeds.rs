@@ -109,18 +109,18 @@ fn doc_example(gt: GameType) -> GameSchemaExample {
                 "rows": 5,
                 "cols": 5,
                 "grid": [
+                    ["8", "-", "4", "9", "6"],
+                    ["3", "7", "1", "=", "6"],
                     ["2", "+", "5", "=", "7"],
-                    ["*", "8", "3", "4", "-"],
-                    ["3", "1", "9", "2", "1"],
-                    ["=", "4", "5", "8", "="],
-                    ["6", "+", "3", "=", "9"]
+                    ["2", "+", "5", "8", "3"],
+                    ["1", "9", "4", "=", "7"]
                 ],
                 "targets": [7, 6]
             }),
             solution_data: json!({
                 "equations": [
-                    { "text": "2+5=7", "start": [0, 0], "end": [0, 4] },
-                    { "text": "2*3=6", "start": [0, 0], "end": [4, 0] }
+                    { "text": "2+5=7", "start": [2, 0], "end": [2, 4] },
+                    { "text": "1+5=6", "start": [4, 0], "end": [0, 4] }
                 ]
             }),
         },
@@ -232,6 +232,7 @@ pub fn game_schema_docs(filter: Option<GameType>) -> Vec<GameSchemaDoc> {
                         "solutionData: { equations: [{ text, start: [r, c], end: [r, c] }] }.",
                         "Each witness must follow a straight 8-way line of length >= 5, spell a valid standard-precedence equation matching grid cells, and use distinct paths.",
                         "Sorted witness RHS results must match sorted puzzleData.targets.",
+                        "Vary equation placement across interior rows, columns, diagonals, and directions instead of always anchoring on row 0 or [0, 0].",
                     ],
                 ),
                 GameType::Kenken => (
@@ -287,9 +288,11 @@ pub fn game_schema_docs(filter: Option<GameType>) -> Vec<GameSchemaDoc> {
         .collect()
 }
 
-/// Idempotently insert all embedded seed puzzles.
-/// Uses `ON CONFLICT DO NOTHING` (no target) so neither repeated startup nor a fingerprint
-/// collision with an MCP-created puzzle can fail startup or resurrect archived/deleted seeds.
+/// Idempotently insert all embedded seed puzzles and refresh any unplayed active seed whose
+/// embedded definition changed. Returns the number of newly inserted seed rows.
+/// Uses `ON CONFLICT DO NOTHING` (no target) and guards updates against existing `puzzle_progress`
+/// rows and active fingerprint collisions so neither repeated startup nor user progress or
+/// MCP-created puzzles can fail startup or resurrect archived/deleted seeds.
 pub async fn ensure_seeded(pool: &PgPool) -> Result<usize, sqlx::Error> {
     let seeds = load_seeds();
     let mut inserted = 0usize;
@@ -330,7 +333,81 @@ pub async fn ensure_seeded(pool: &PgPool) -> Result<usize, sqlx::Error> {
         .bind(&verified.fingerprint)
         .execute(pool)
         .await?;
-        inserted += res.rows_affected() as usize;
+        if res.rows_affected() > 0 {
+            inserted += res.rows_affected() as usize;
+            continue;
+        }
+
+        // Refresh existing active, unplayed seed rows when an embedded seed definition changes.
+        // Acquire FOR UPDATE on the puzzle row first (matching play_puzzle's FOR SHARE lock) so a
+        // concurrent first move cannot read the old grid before refresh commits, then recheck
+        // puzzle_progress in a separate statement after the lock is held.
+        let mut tx = pool.begin().await?;
+        let candidate_id: Option<uuid::Uuid> = sqlx::query_scalar(
+            r#"
+            SELECT id
+            FROM puzzles
+            WHERE seed_key = $1
+              AND deleted_at IS NULL
+              AND status = 'active'
+              AND (
+                  puzzle_data IS DISTINCT FROM $2
+                  OR solution_data IS DISTINCT FROM $3
+                  OR fingerprint IS DISTINCT FROM $4
+              )
+            FOR UPDATE
+            "#,
+        )
+        .bind(&seed.seed_key)
+        .bind(&verified.puzzle_data)
+        .bind(&verified.solution_data)
+        .bind(&verified.fingerprint)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let Some(puzzle_id) = candidate_id else {
+            tx.rollback().await?;
+            continue;
+        };
+
+        let update_res = sqlx::query(
+            r#"
+            UPDATE puzzles
+            SET puzzle_data = $2,
+                solution_data = $3,
+                fingerprint = $4,
+                author_note = $5,
+                updated_at = now()
+            WHERE id = $1
+              AND NOT EXISTS (
+                  SELECT 1 FROM puzzle_progress pp WHERE pp.puzzle_id = puzzles.id
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM puzzles other
+                  WHERE other.fingerprint = $4
+                    AND other.deleted_at IS NULL
+                    AND other.id <> puzzles.id
+              )
+            "#,
+        )
+        .bind(puzzle_id)
+        .bind(&verified.puzzle_data)
+        .bind(&verified.solution_data)
+        .bind(&verified.fingerprint)
+        .bind(&seed.author_note)
+        .execute(&mut *tx)
+        .await;
+
+        match update_res {
+            Ok(_) => tx.commit().await?,
+            Err(sqlx::Error::Database(db_err))
+                if db_err.code().as_deref() == Some("23505")
+                    && db_err.constraint() == Some("puzzles_active_fingerprint_uidx") =>
+            {
+                tx.rollback().await?;
+            }
+            Err(err) => return Err(err),
+        }
     }
     Ok(inserted)
 }
@@ -433,5 +510,130 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn equation_search_seeds_and_schema_vary_placement() {
+        let eq_seeds: Vec<_> = load_seeds()
+            .into_iter()
+            .filter(|s| s.game_type == GameType::EquationSearch)
+            .collect();
+        assert_eq!(eq_seeds.len(), 6);
+
+        let mut has_interior_row = false;
+        let mut has_interior_col = false;
+        let mut has_diagonal = false;
+        let mut has_reversed = false;
+        let mut boards_without_top_row = 0usize;
+
+        for seed in &eq_seeds {
+            let puzzle: crate::puzzles::eqsearch::EquationSearchPuzzle =
+                serde_json::from_value(seed.puzzle_data.clone()).unwrap();
+            let solution: crate::puzzles::eqsearch::EquationSearchSolution =
+                serde_json::from_value(seed.solution_data.clone()).unwrap();
+
+            let mut seed_has_top_row_witness = false;
+            let mut seed_has_interior_or_diag = false;
+
+            for eq in &solution.equations {
+                let [r0, c0] = eq.start;
+                let [r1, c1] = eq.end;
+                assert!(
+                    !(r0 == 0 && r1 == 0 && c0 == 0),
+                    "seed '{}' must not anchor a top-row equation at [0, 0]",
+                    seed.seed_key
+                );
+                if r0 == 0 && r1 == 0 {
+                    seed_has_top_row_witness = true;
+                }
+                if r0 == r1 && r0 > 0 && r0 + 1 < puzzle.rows {
+                    has_interior_row = true;
+                    seed_has_interior_or_diag = true;
+                }
+                if c0 == c1 && c0 > 0 && c0 + 1 < puzzle.cols {
+                    has_interior_col = true;
+                    seed_has_interior_or_diag = true;
+                }
+                if r0 != r1 && c0 != c1 {
+                    has_diagonal = true;
+                    seed_has_interior_or_diag = true;
+                }
+                if r1 < r0 || c1 < c0 {
+                    has_reversed = true;
+                }
+            }
+
+            assert!(
+                seed_has_interior_or_diag,
+                "seed '{}' should include at least one interior row/column or diagonal equation",
+                seed.seed_key
+            );
+            let top_row_has_target_eq = (0..puzzle.cols).any(|start_c| {
+                ((start_c + 4)..puzzle.cols).any(|end_c| {
+                    let fwd: String = puzzle.grid[0][start_c..=end_c]
+                        .iter()
+                        .map(String::as_str)
+                        .collect();
+                    let rev: String = fwd.chars().rev().collect();
+                    [fwd, rev].into_iter().any(|candidate| {
+                        crate::puzzles::expr::evaluate_equation_str(&candidate)
+                            .is_ok_and(|rhs| puzzle.targets.contains(&rhs))
+                    })
+                })
+            });
+            if !seed_has_top_row_witness && !top_row_has_target_eq {
+                boards_without_top_row += 1;
+            }
+        }
+
+        assert!(
+            boards_without_top_row >= 5,
+            "most Equation Search seeds should have no top-row equation (got {boards_without_top_row}/6)"
+        );
+        assert!(
+            has_interior_row,
+            "seeds must include interior row equations"
+        );
+        assert!(
+            has_interior_col,
+            "seeds must include interior column equations"
+        );
+        assert!(has_diagonal, "seeds must include diagonal equations");
+        assert!(
+            has_reversed,
+            "seeds must include reversed-direction equations"
+        );
+
+        let docs = game_schema_docs(Some(GameType::EquationSearch));
+        assert_eq!(docs.len(), 1);
+        let doc = &docs[0];
+        let ex = &doc.examples[0];
+        let ex_puzzle: crate::puzzles::eqsearch::EquationSearchPuzzle =
+            serde_json::from_value(ex.puzzle_data.clone()).unwrap();
+        let ex_solution: crate::puzzles::eqsearch::EquationSearchSolution =
+            serde_json::from_value(ex.solution_data.clone()).unwrap();
+        assert!(
+            ex_solution
+                .equations
+                .iter()
+                .all(|eq| !(eq.start[0] == 0 && eq.end[0] == 0)),
+            "Equation Search schema example must not place an equation along row 0"
+        );
+        assert!(
+            ex_solution.equations.iter().any(|eq| {
+                let [r0, c0] = eq.start;
+                let [r1, c1] = eq.end;
+                (r0 == r1 && r0 > 0 && r0 + 1 < ex_puzzle.rows)
+                    || (c0 == c1 && c0 > 0 && c0 + 1 < ex_puzzle.cols)
+                    || (r0 != r1 && c0 != c1)
+            }),
+            "Equation Search schema example should demonstrate interior or diagonal placement"
+        );
+        assert!(
+            doc.verifier_rules
+                .iter()
+                .any(|r| r.contains("interior") && r.contains("diagonal")),
+            "Equation Search schema rules should guide varying placement across interior rows, columns, and diagonals"
+        );
     }
 }
