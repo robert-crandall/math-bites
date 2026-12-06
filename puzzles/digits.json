@@ -248,5 +248,834 @@
         }
       ]
     }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Quick Double",
+    "authorNote": "Reaches 90 cleanly in 2 steps (minimum 2+ steps).",
+    "tags": [
+      "2-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        4,
+        5,
+        8,
+        10,
+        25
+      ],
+      "target": 90
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 2,
+          "op": "+",
+          "right": 1
+        },
+        {
+          "left": 6,
+          "op": "*",
+          "right": 4
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Crisp Target",
+    "authorNote": "Reaches 150 cleanly in 2 steps (minimum 2+ steps).",
+    "tags": [
+      "2-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        3,
+        5,
+        7,
+        19,
+        25
+      ],
+      "target": 150
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 0,
+          "op": "*",
+          "right": 1
+        },
+        {
+          "left": 6,
+          "op": "*",
+          "right": 5
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Gentle Climb",
+    "authorNote": "Reaches 90 cleanly in 2 steps (minimum 2+ steps).",
+    "tags": [
+      "2-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        5,
+        6,
+        10,
+        12,
+        16,
+        25
+      ],
+      "target": 90
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "-",
+          "right": 4
+        },
+        {
+          "left": 6,
+          "op": "*",
+          "right": 2
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Exact Ratio",
+    "authorNote": "Requires at least 2 steps; one 2-step path starts with 12 x 30 = 360.",
+    "tags": [
+      "division",
+      "2-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        4,
+        10,
+        12,
+        13,
+        18,
+        30
+      ],
+      "target": 90
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 2,
+          "op": "*",
+          "right": 5
+        },
+        {
+          "left": 6,
+          "op": "/",
+          "right": 0
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Round Step",
+    "authorNote": "Reaches 145 cleanly in 3 steps (minimum 2+ steps).",
+    "tags": [
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        4,
+        5,
+        6,
+        12,
+        13,
+        20
+      ],
+      "target": 145
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 0
+        },
+        {
+          "left": 4,
+          "op": "*",
+          "right": 1
+        },
+        {
+          "left": 6,
+          "op": "+",
+          "right": 7
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Smooth Sum",
+    "authorNote": "Requires at least 2 steps; one 3-step path starts with 30 x 11 = 330.",
+    "tags": [
+      "division",
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        4,
+        11,
+        12,
+        19,
+        30
+      ],
+      "target": 146
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 2
+        },
+        {
+          "left": 6,
+          "op": "/",
+          "right": 0
+        },
+        {
+          "left": 7,
+          "op": "-",
+          "right": 4
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Pocket Product",
+    "authorNote": "Reaches 197 cleanly in 3 steps (minimum 2+ steps).",
+    "tags": [
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        7,
+        10,
+        14,
+        16,
+        25
+      ],
+      "target": 197
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 4,
+          "op": "+",
+          "right": 0
+        },
+        {
+          "left": 2,
+          "op": "*",
+          "right": 6
+        },
+        {
+          "left": 7,
+          "op": "+",
+          "right": 1
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Midday Merge",
+    "authorNote": "Reaches 270 cleanly in 3 steps (minimum 3+ steps).",
+    "tags": [
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        4,
+        5,
+        15,
+        19,
+        25
+      ],
+      "target": 270
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 4,
+          "op": "-",
+          "right": 1
+        },
+        {
+          "left": 6,
+          "op": "+",
+          "right": 0
+        },
+        {
+          "left": 7,
+          "op": "*",
+          "right": 3
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Split Pivot",
+    "authorNote": "Requires at least 3 steps; one 3-step path starts with 12 x 50 = 600.",
+    "tags": [
+      "division",
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        8,
+        12,
+        18,
+        19,
+        50
+      ],
+      "target": 291
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 2,
+          "op": "*",
+          "right": 5
+        },
+        {
+          "left": 6,
+          "op": "-",
+          "right": 3
+        },
+        {
+          "left": 7,
+          "op": "/",
+          "right": 0
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Factor Swing",
+    "authorNote": "Reaches 255 cleanly in 3 steps (minimum 3+ steps).",
+    "tags": [
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        7,
+        8,
+        11,
+        12,
+        14,
+        25
+      ],
+      "target": 255
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 1,
+          "op": "+",
+          "right": 3
+        },
+        {
+          "left": 5,
+          "op": "*",
+          "right": 2
+        },
+        {
+          "left": 7,
+          "op": "-",
+          "right": 6
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Stepping Stones",
+    "authorNote": "Reaches 387 cleanly in 4 steps (minimum 3+ steps).",
+    "tags": [
+      "4-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        5,
+        6,
+        10,
+        11,
+        25
+      ],
+      "target": 387
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 1
+        },
+        {
+          "left": 3,
+          "op": "+",
+          "right": 6
+        },
+        {
+          "left": 7,
+          "op": "-",
+          "right": 2
+        },
+        {
+          "left": 8,
+          "op": "*",
+          "right": 0
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Ratio Boost",
+    "authorNote": "Requires at least 3 steps; one 4-step path starts with 14 x 3 = 42.",
+    "tags": [
+      "division",
+      "4-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        3,
+        4,
+        6,
+        14,
+        30
+      ],
+      "target": 224
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 4,
+          "op": "*",
+          "right": 1
+        },
+        {
+          "left": 0,
+          "op": "+",
+          "right": 5
+        },
+        {
+          "left": 6,
+          "op": "/",
+          "right": 3
+        },
+        {
+          "left": 8,
+          "op": "*",
+          "right": 7
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Twin Branches",
+    "authorNote": "Requires at least 3 steps; one 4-step path starts with 50 + 18 = 68.",
+    "tags": [
+      "division",
+      "4-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        4,
+        8,
+        15,
+        18,
+        50
+      ],
+      "target": 255
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "+",
+          "right": 4
+        },
+        {
+          "left": 6,
+          "op": "*",
+          "right": 3
+        },
+        {
+          "left": 2,
+          "op": "-",
+          "right": 1
+        },
+        {
+          "left": 7,
+          "op": "/",
+          "right": 8
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Clean Remainder",
+    "authorNote": "Requires at least 3 steps; one 4-step path starts with 30 / 3 = 10.",
+    "tags": [
+      "division",
+      "4-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        8,
+        11,
+        13,
+        14,
+        30
+      ],
+      "target": 341
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "/",
+          "right": 0
+        },
+        {
+          "left": 6,
+          "op": "+",
+          "right": 3
+        },
+        {
+          "left": 7,
+          "op": "+",
+          "right": 1
+        },
+        {
+          "left": 8,
+          "op": "*",
+          "right": 2
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Deep Forge",
+    "authorNote": "Reaches 573 cleanly in 5 steps (minimum 4+ steps).",
+    "tags": [
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        12,
+        16,
+        18,
+        19,
+        20
+      ],
+      "target": 573
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 2,
+          "op": "*",
+          "right": 1
+        },
+        {
+          "left": 3,
+          "op": "*",
+          "right": 5
+        },
+        {
+          "left": 0,
+          "op": "+",
+          "right": 7
+        },
+        {
+          "left": 6,
+          "op": "+",
+          "right": 4
+        },
+        {
+          "left": 8,
+          "op": "+",
+          "right": 9
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Quotient Ladder",
+    "authorNote": "Requires at least 4 steps; one 5-step path starts with 50 + 2 = 52.",
+    "tags": [
+      "division",
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        5,
+        9,
+        15,
+        17,
+        50
+      ],
+      "target": 511
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "+",
+          "right": 0
+        },
+        {
+          "left": 2,
+          "op": "*",
+          "right": 4
+        },
+        {
+          "left": 7,
+          "op": "*",
+          "right": 3
+        },
+        {
+          "left": 8,
+          "op": "/",
+          "right": 1
+        },
+        {
+          "left": 6,
+          "op": "+",
+          "right": 9
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Full Board",
+    "authorNote": "Reaches 443 cleanly in 5 steps (minimum 4+ steps).",
+    "tags": [
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        6,
+        7,
+        13,
+        18,
+        20
+      ],
+      "target": 443
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 4
+        },
+        {
+          "left": 3,
+          "op": "*",
+          "right": 2
+        },
+        {
+          "left": 7,
+          "op": "-",
+          "right": 0
+        },
+        {
+          "left": 6,
+          "op": "-",
+          "right": 1
+        },
+        {
+          "left": 9,
+          "op": "+",
+          "right": 8
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Sharp Detour",
+    "authorNote": "Requires at least 4 steps; one 5-step path starts with 5 - 2 = 3.",
+    "tags": [
+      "division",
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        20
+      ],
+      "target": 597
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 2,
+          "op": "-",
+          "right": 0
+        },
+        {
+          "left": 3,
+          "op": "/",
+          "right": 6
+        },
+        {
+          "left": 4,
+          "op": "*",
+          "right": 1
+        },
+        {
+          "left": 8,
+          "op": "*",
+          "right": 5
+        },
+        {
+          "left": 9,
+          "op": "-",
+          "right": 7
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Peak Combine",
+    "authorNote": "Reaches 617 cleanly in 5 steps (minimum 4+ steps).",
+    "tags": [
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        5,
+        9,
+        10,
+        18,
+        19,
+        20
+      ],
+      "target": 617
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "+",
+          "right": 2
+        },
+        {
+          "left": 4,
+          "op": "*",
+          "right": 3
+        },
+        {
+          "left": 6,
+          "op": "*",
+          "right": 1
+        },
+        {
+          "left": 7,
+          "op": "+",
+          "right": 0
+        },
+        {
+          "left": 8,
+          "op": "+",
+          "right": 9
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Master Merge",
+    "authorNote": "Requires at least 4 steps; one 5-step path starts with 25 - 8 = 17.",
+    "tags": [
+      "division",
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        5,
+        8,
+        10,
+        15,
+        17,
+        25
+      ],
+      "target": 751
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "-",
+          "right": 1
+        },
+        {
+          "left": 2,
+          "op": "*",
+          "right": 3
+        },
+        {
+          "left": 4,
+          "op": "/",
+          "right": 6
+        },
+        {
+          "left": 0,
+          "op": "*",
+          "right": 7
+        },
+        {
+          "left": 8,
+          "op": "+",
+          "right": 9
+        }
+      ]
+    }
   }
 ]

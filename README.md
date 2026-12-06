@@ -8,7 +8,7 @@ It runs as a pure TypeScript static web app (Solid `2.0` + Tailwind `4` + DaisyU
 
 ## The Games
 
-There are 8 games right now. Puzzles live as checked-in per-game JSON files under [`puzzles/`](puzzles/), starting with **48 curated puzzles** (2 per game and difficulty) and designed to scale to thousands per game via per-game lazy-loaded Vite chunks.
+There are 8 games right now. Puzzles live as checked-in per-game JSON files under [`puzzles/`](puzzles/) (**208 curated puzzles**, 26 per game across easy, medium, and hard) and are designed to scale to thousands per game via per-game lazy-loaded Vite chunks.
 
 <table>
   <tr>

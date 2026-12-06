@@ -410,5 +410,1379 @@
         "4,4": "6"
       }
     }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Loop Warmup",
+    "authorNote": "Four interlocking 5x5 equations with 3 tiles (addition, multiplication and subtraction).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "+",
+          "10",
+          "=",
+          "26"
+        ],
+        [
+          "*",
+          null,
+          "-",
+          null,
+          null
+        ],
+        [
+          "",
+          null,
+          "6",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "48",
+          "+",
+          "4",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "16",
+        "3",
+        "52"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,0": "16",
+        "2,0": "3",
+        "4,4": "52"
+      }
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Corner Cross",
+    "authorNote": "Four interlocking 5x5 equations with 4 tiles (multiplication, subtraction and addition).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "*",
+          "",
+          "=",
+          "49"
+        ],
+        [
+          "*",
+          null,
+          "-",
+          null,
+          null
+        ],
+        [
+          "5",
+          null,
+          "7",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "",
+          "+",
+          "",
+          "=",
+          "35"
+        ]
+      ],
+      "tiles": [
+        "0",
+        "35",
+        "7",
+        "7"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,2": "7",
+        "0,0": "7",
+        "4,0": "35",
+        "4,2": "0"
+      }
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Bridge Four",
+    "authorNote": "Four interlocking 5x5 equations with 3 tiles (subtraction, division and multiplication).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "14",
+          "-",
+          "8",
+          "=",
+          "6"
+        ],
+        [
+          "-",
+          null,
+          "/",
+          null,
+          null
+        ],
+        [
+          "9",
+          null,
+          "",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "5",
+          "*",
+          "",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "10",
+        "2",
+        "4"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "2,2": "4",
+        "4,2": "2",
+        "4,4": "10"
+      }
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Twin Cross",
+    "authorNote": "Four interlocking 5x5 equations with 4 tiles (addition, subtraction and multiplication).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "12",
+          "+",
+          "",
+          "=",
+          "16"
+        ],
+        [
+          "+",
+          null,
+          "-",
+          null,
+          null
+        ],
+        [
+          "",
+          null,
+          "3",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "16",
+          "*",
+          "",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "1",
+        "16",
+        "4",
+        "4"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,2": "4",
+        "2,0": "4",
+        "4,2": "1",
+        "4,4": "16"
+      }
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Product Loop",
+    "authorNote": "Four interlocking 5x5 equations with 3 tiles (multiplication and addition).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "6",
+          "*",
+          "2",
+          "=",
+          "12"
+        ],
+        [
+          "+",
+          null,
+          "*",
+          null,
+          null
+        ],
+        [
+          "8",
+          null,
+          "",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "",
+          "+",
+          "",
+          "=",
+          "32"
+        ]
+      ],
+      "tiles": [
+        "14",
+        "18",
+        "9"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "4,0": "14",
+        "2,2": "9",
+        "4,2": "18"
+      }
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Compact Plus",
+    "authorNote": "Four interlocking 5x5 equations with 4 tiles (multiplication, subtraction and addition).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "*",
+          "10",
+          "=",
+          "50"
+        ],
+        [
+          "-",
+          null,
+          "+",
+          null,
+          null
+        ],
+        [
+          "",
+          null,
+          "",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "",
+          "*",
+          "15",
+          "=",
+          "0"
+        ]
+      ],
+      "tiles": [
+        "0",
+        "5",
+        "5",
+        "5"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "2,2": "5",
+        "4,0": "0",
+        "0,0": "5",
+        "2,0": "5"
+      }
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Quick Lattice",
+    "authorNote": "Four interlocking 5x5 equations with 3 tiles (addition and subtraction).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "+",
+          "4",
+          "=",
+          "13"
+        ],
+        [
+          "-",
+          null,
+          "+",
+          null,
+          null
+        ],
+        [
+          "7",
+          null,
+          "7",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "2",
+          "+",
+          "",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "11",
+        "13",
+        "9"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "4,4": "13",
+        "4,2": "11",
+        "0,0": "9"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Full Lattice",
+    "authorNote": "Six interlocking 5x5 equations across 5 blanks (subtraction, addition, division and multiplication).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "16",
+          "-",
+          "",
+          "=",
+          ""
+        ],
+        [
+          "-",
+          null,
+          "-",
+          null,
+          "+"
+        ],
+        [
+          "",
+          "/",
+          "",
+          "=",
+          "3"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "4",
+          "*",
+          "3",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "12",
+        "12",
+        "4",
+        "7",
+        "9"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,4": "9",
+        "4,4": "12",
+        "2,0": "12",
+        "0,2": "7",
+        "2,2": "4"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Cross Grid",
+    "authorNote": "Six interlocking 5x5 equations across 6 blanks (multiplication, addition and subtraction).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "*",
+          "",
+          "=",
+          "56"
+        ],
+        [
+          "*",
+          null,
+          "+",
+          null,
+          "+"
+        ],
+        [
+          "",
+          "-",
+          "",
+          "=",
+          "9"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "48",
+          "+",
+          "",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "12",
+        "14",
+        "17",
+        "3",
+        "4",
+        "65"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "2,2": "3",
+        "2,0": "12",
+        "0,0": "4",
+        "4,4": "65",
+        "4,2": "17",
+        "0,2": "14"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Factor Frame",
+    "authorNote": "Six interlocking 5x5 equations across 5 blanks (multiplication, division and subtraction).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "18",
+          "*",
+          "2",
+          "=",
+          ""
+        ],
+        [
+          "/",
+          null,
+          "-",
+          null,
+          "/"
+        ],
+        [
+          "",
+          "*",
+          "",
+          "=",
+          "4"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "-",
+          "",
+          "=",
+          "9"
+        ]
+      ],
+      "tiles": [
+        "0",
+        "2",
+        "2",
+        "36",
+        "9"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "2,0": "2",
+        "4,2": "0",
+        "4,0": "9",
+        "0,4": "36",
+        "2,2": "2"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Balanced Matrix",
+    "authorNote": "Six interlocking 5x5 equations across 6 blanks (subtraction, addition and division).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "-",
+          "5",
+          "=",
+          ""
+        ],
+        [
+          "+",
+          null,
+          "+",
+          null,
+          "/"
+        ],
+        [
+          "",
+          "/",
+          "",
+          "=",
+          ""
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "-",
+          "11",
+          "=",
+          "3"
+        ]
+      ],
+      "tiles": [
+        "1",
+        "14",
+        "3",
+        "6",
+        "6",
+        "8"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "2,4": "1",
+        "4,0": "14",
+        "2,2": "6",
+        "2,0": "6",
+        "0,0": "8",
+        "0,4": "3"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Ratio Matrix",
+    "authorNote": "Six interlocking 5x5 equations across 5 blanks (addition, division, multiplication and subtraction).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "+",
+          "8",
+          "=",
+          "20"
+        ],
+        [
+          "/",
+          null,
+          "*",
+          null,
+          "*"
+        ],
+        [
+          "",
+          "-",
+          "2",
+          "=",
+          ""
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "+",
+          "",
+          "=",
+          "20"
+        ]
+      ],
+      "tiles": [
+        "1",
+        "12",
+        "16",
+        "3",
+        "4"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "4,2": "16",
+        "2,0": "3",
+        "4,0": "4",
+        "2,4": "1",
+        "0,0": "12"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Sum & Product",
+    "authorNote": "Six interlocking 5x5 equations across 6 blanks (subtraction, multiplication and addition).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "-",
+          "",
+          "=",
+          ""
+        ],
+        [
+          "-",
+          null,
+          "*",
+          null,
+          "+"
+        ],
+        [
+          "",
+          "*",
+          "10",
+          "=",
+          "30"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "+",
+          "30",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "12",
+        "3",
+        "3",
+        "39",
+        "9",
+        "9"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "2,0": "3",
+        "4,4": "39",
+        "0,2": "3",
+        "0,0": "12",
+        "0,4": "9",
+        "4,0": "9"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Tight Mesh",
+    "authorNote": "Six interlocking 5x5 equations across 5 blanks (subtraction, addition, division and multiplication).",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "7",
+          "-",
+          "",
+          "=",
+          ""
+        ],
+        [
+          "+",
+          null,
+          "-",
+          null,
+          "/"
+        ],
+        [
+          "8",
+          "*",
+          "",
+          "=",
+          ""
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "*",
+          "0",
+          "=",
+          "0"
+        ]
+      ],
+      "tiles": [
+        "0",
+        "15",
+        "56",
+        "7",
+        "7"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,2": "7",
+        "4,0": "15",
+        "0,4": "0",
+        "2,4": "56",
+        "2,2": "7"
+      }
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Precedence Loop",
+    "authorNote": "Wide 5x7 precedence crossword with 7 tiles (addition, multiplication and subtraction).",
+    "tags": [
+      "5x7"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 7,
+      "grid": [
+        [
+          "",
+          "+",
+          "6",
+          "*",
+          "4",
+          "=",
+          ""
+        ],
+        [
+          "*",
+          null,
+          "-",
+          null,
+          "+",
+          null,
+          "-"
+        ],
+        [
+          "",
+          null,
+          "6",
+          null,
+          "",
+          null,
+          "24"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "-",
+          "",
+          "*",
+          "6",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "0",
+        "1",
+        "2",
+        "27",
+        "3",
+        "3",
+        "3"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "4,0": "3",
+        "4,6": "3",
+        "2,4": "2",
+        "0,0": "3",
+        "0,6": "27",
+        "2,0": "1",
+        "4,2": "0"
+      }
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Eight-Tile Span",
+    "authorNote": "Wide 5x7 precedence crossword with 8 tiles (multiplication, subtraction, division and addition).",
+    "tags": [
+      "5x7"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 7,
+      "grid": [
+        [
+          "",
+          "*",
+          "2",
+          "-",
+          "",
+          "=",
+          ""
+        ],
+        [
+          "/",
+          null,
+          "*",
+          null,
+          "+",
+          null,
+          "-"
+        ],
+        [
+          "",
+          null,
+          "",
+          null,
+          "",
+          null,
+          ""
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "2",
+          "*",
+          "8",
+          "-",
+          "",
+          "=",
+          "6"
+        ]
+      ],
+      "tiles": [
+        "1",
+        "10",
+        "3",
+        "4",
+        "5",
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,0": "6",
+        "0,4": "5",
+        "4,4": "10",
+        "2,0": "3",
+        "0,6": "7",
+        "2,6": "1",
+        "2,2": "4",
+        "2,4": "5"
+      }
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Double Bind",
+    "authorNote": "Wide 5x7 precedence crossword with 7 tiles (addition, multiplication, subtraction and division).",
+    "tags": [
+      "5x7"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 7,
+      "grid": [
+        [
+          "14",
+          "+",
+          "3",
+          "*",
+          "4",
+          "=",
+          "26"
+        ],
+        [
+          "*",
+          null,
+          "-",
+          null,
+          "/",
+          null,
+          "+"
+        ],
+        [
+          "",
+          null,
+          "",
+          null,
+          "1",
+          null,
+          ""
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "+",
+          "",
+          "*",
+          "",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "1",
+        "10",
+        "2",
+        "2",
+        "28",
+        "36",
+        "4"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "4,2": "2",
+        "2,2": "1",
+        "4,0": "28",
+        "4,4": "4",
+        "4,6": "36",
+        "2,0": "2",
+        "2,6": "10"
+      }
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Wide Bridge",
+    "authorNote": "Wide 5x7 precedence crossword with 8 tiles (addition, multiplication, division and subtraction).",
+    "tags": [
+      "5x7"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 7,
+      "grid": [
+        [
+          "",
+          "+",
+          "",
+          "*",
+          "",
+          "=",
+          "30"
+        ],
+        [
+          "*",
+          null,
+          "/",
+          null,
+          "/",
+          null,
+          "-"
+        ],
+        [
+          "",
+          null,
+          "1",
+          null,
+          "",
+          null,
+          "24"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "-",
+          "4",
+          "*",
+          "",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "1",
+        "1",
+        "18",
+        "18",
+        "3",
+        "3",
+        "4",
+        "6"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,2": "4",
+        "2,0": "1",
+        "4,6": "6",
+        "4,0": "18",
+        "2,4": "1",
+        "4,4": "3",
+        "0,0": "18",
+        "0,4": "3"
+      }
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Operator Mesh",
+    "authorNote": "Wide 5x7 precedence crossword with 7 tiles (addition, multiplication and subtraction).",
+    "tags": [
+      "5x7"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 7,
+      "grid": [
+        [
+          "10",
+          "+",
+          "",
+          "*",
+          "6",
+          "=",
+          ""
+        ],
+        [
+          "-",
+          null,
+          "*",
+          null,
+          "+",
+          null,
+          "-"
+        ],
+        [
+          "",
+          null,
+          "1",
+          null,
+          "",
+          null,
+          ""
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "5",
+          "*",
+          "",
+          "+",
+          "11",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "36",
+        "4",
+        "40",
+        "5",
+        "5",
+        "5",
+        "5"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "2,0": "5",
+        "0,2": "5",
+        "4,6": "36",
+        "4,2": "5",
+        "2,4": "5",
+        "0,6": "40",
+        "2,6": "4"
+      }
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Grand Crossmath",
+    "authorNote": "Wide 5x7 precedence crossword with 8 tiles (addition, multiplication and subtraction).",
+    "tags": [
+      "5x7"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 7,
+      "grid": [
+        [
+          "6",
+          "+",
+          "",
+          "*",
+          "",
+          "=",
+          ""
+        ],
+        [
+          "-",
+          null,
+          "-",
+          null,
+          "*",
+          null,
+          "+"
+        ],
+        [
+          "",
+          null,
+          "3",
+          null,
+          "",
+          null,
+          "1"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "+",
+          "4",
+          "*",
+          "",
+          "=",
+          ""
+        ]
+      ],
+      "tiles": [
+        "2",
+        "2",
+        "27",
+        "28",
+        "3",
+        "4",
+        "6",
+        "7"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,2": "7",
+        "0,4": "3",
+        "2,4": "2",
+        "4,0": "4",
+        "4,4": "6",
+        "2,0": "2",
+        "0,6": "27",
+        "4,6": "28"
+      }
+    }
   }
 ]
