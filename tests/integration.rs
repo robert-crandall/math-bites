@@ -2570,3 +2570,313 @@ async fn next_puzzle_random_selection_and_cross_game_preference() {
 
     tdb.teardown().await;
 }
+
+#[tokio::test]
+async fn ensure_seeded_refreshes_unplayed_eqsearch_seeds_and_preserves_progress() {
+    let Some(tdb) = TestDb::setup().await else {
+        return;
+    };
+
+    let base_url = spawn_in_process_server(tdb.pool.clone()).await;
+    let client_a = reqwest::Client::builder()
+        .cookie_store(true)
+        .build()
+        .unwrap();
+
+    let reg_a = client_a
+        .post(format!("{base_url}/api/auth/register"))
+        .json(&json!({
+            "email": "eq-a@example.com",
+            "password": "math-bites-player-pass",
+            "name": "Player A"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(reg_a.status(), StatusCode::CREATED);
+    let user_a: Uuid = sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
+        .bind("eq-a@example.com")
+        .fetch_one(&tdb.pool)
+        .await
+        .unwrap();
+
+    let pw_b = rust_home_server::auth::hash_password("math-bites-player-pass".to_string())
+        .await
+        .unwrap();
+    let (user_b, _) = rust_home_server::auth::register_user_with_session(
+        &tdb.pool,
+        "eq-b@example.com",
+        &pw_b,
+        "Player B",
+        rust_home_server::timezone::DEFAULT_TIMEZONE_NAME,
+    )
+    .await
+    .unwrap();
+
+    // Legacy row-0 Equation Search payloads matching pre-fix seeds/puzzles.json.
+    let legacy_easy_1_puzzle = json!({
+        "rows": 5, "cols": 5,
+        "grid": [
+            ["3", "+", "4", "=", "7"],
+            ["*", "9", "2", "1", "-"],
+            ["2", "5", "6", "8", "+"],
+            ["=", "1", "0", "3", "4"],
+            ["6", "+", "2", "=", "8"]
+        ],
+        "targets": [7, 6, 8]
+    });
+    let legacy_easy_1_solution = json!({
+        "equations": [
+            { "text": "3+4=7", "start": [0, 0], "end": [0, 4] },
+            { "text": "3*2=6", "start": [0, 0], "end": [4, 0] },
+            { "text": "6+2=8", "start": [4, 0], "end": [4, 4] }
+        ]
+    });
+
+    let legacy_easy_2_puzzle = json!({
+        "rows": 5, "cols": 5,
+        "grid": [
+            ["9", "-", "4", "=", "5"],
+            ["3", "7", "8", "6", "+"],
+            ["1", "2", "6", "9", "3"],
+            ["8", "4", "7", "1", "="],
+            ["2", "*", "4", "=", "8"]
+        ],
+        "targets": [5, 8, 8]
+    });
+    let legacy_easy_2_solution = json!({
+        "equations": [
+            { "text": "9-4=5", "start": [0, 0], "end": [0, 4] },
+            { "text": "5+3=8", "start": [0, 4], "end": [4, 4] },
+            { "text": "2*4=8", "start": [4, 0], "end": [4, 4] }
+        ]
+    });
+
+    let reset_to_legacy = |seed_key: &'static str,
+                           puzzle_data: Value,
+                           solution_data: Value,
+                           author_note: &'static str,
+                           fp: &'static str| {
+        let pool = tdb.pool.clone();
+        async move {
+            let id: Uuid = sqlx::query_scalar(
+                r#"
+                UPDATE puzzles
+                SET puzzle_data = $2,
+                    solution_data = $3,
+                    fingerprint = $4,
+                    author_note = $5,
+                    updated_at = now() - interval '1 hour'
+                WHERE seed_key = $1
+                RETURNING id
+                "#,
+            )
+            .bind(seed_key)
+            .bind(&puzzle_data)
+            .bind(&solution_data)
+            .bind(fp)
+            .bind(author_note)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            id
+        }
+    };
+
+    // 1. Unplayed active seed -> should refresh in place.
+    let easy1_id = reset_to_legacy(
+        "seed-eqsearch-easy-1",
+        legacy_easy_1_puzzle.clone(),
+        legacy_easy_1_solution.clone(),
+        "Legacy easy-1 note",
+        "legacy-fp-eqsearch-easy-1",
+    )
+    .await;
+
+    // 2. Active seed with in_progress row for user A (user B has not played) -> must stay untouched.
+    let easy2_id = reset_to_legacy(
+        "seed-eqsearch-easy-2",
+        legacy_easy_2_puzzle.clone(),
+        legacy_easy_2_solution.clone(),
+        "Three crisp equations framing the board.",
+        "legacy-fp-eqsearch-easy-2",
+    )
+    .await;
+    let in_progress_state = json!({
+        "found": [{ "text": "9-4=5", "start": [0, 0], "end": [0, 4] }],
+        "hintedStarts": [[0, 4]]
+    });
+    sqlx::query(
+        "INSERT INTO puzzle_progress (user_id, puzzle_id, status, state_data, hints_used)
+         VALUES ($1, $2, 'in_progress', $3, 1)",
+    )
+    .bind(user_a)
+    .bind(easy2_id)
+    .bind(&in_progress_state)
+    .execute(&tdb.pool)
+    .await
+    .unwrap();
+
+    // 3. Active seed with solved progress -> must stay untouched.
+    let med1_id = reset_to_legacy(
+        "seed-eqsearch-medium-1",
+        legacy_easy_1_puzzle.clone(),
+        legacy_easy_1_solution.clone(),
+        "Legacy medium-1 note",
+        "legacy-fp-eqsearch-medium-1",
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO puzzle_progress (user_id, puzzle_id, status, state_data, solved_on, completed_at)
+         VALUES ($1, $2, 'solved', $3, CURRENT_DATE, now())",
+    )
+    .bind(user_a)
+    .bind(med1_id)
+    .bind(&in_progress_state)
+    .execute(&tdb.pool)
+    .await
+    .unwrap();
+
+    // 4. Active seed with given_up progress (user B) -> must stay untouched.
+    let med2_id = reset_to_legacy(
+        "seed-eqsearch-medium-2",
+        legacy_easy_1_puzzle.clone(),
+        legacy_easy_1_solution.clone(),
+        "Legacy medium-2 note",
+        "legacy-fp-eqsearch-medium-2",
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO puzzle_progress (user_id, puzzle_id, status, state_data, completed_at)
+         VALUES ($1, $2, 'given_up', $3, now())",
+    )
+    .bind(user_b.id)
+    .bind(med2_id)
+    .bind(&in_progress_state)
+    .execute(&tdb.pool)
+    .await
+    .unwrap();
+
+    // 5. Archived seed -> must stay archived and untouched.
+    let hard1_id = reset_to_legacy(
+        "seed-eqsearch-hard-1",
+        legacy_easy_1_puzzle.clone(),
+        legacy_easy_1_solution.clone(),
+        "Legacy hard-1 note",
+        "legacy-fp-eqsearch-hard-1",
+    )
+    .await;
+    sqlx::query("UPDATE puzzles SET status = 'archived' WHERE id = $1")
+        .bind(hard1_id)
+        .execute(&tdb.pool)
+        .await
+        .unwrap();
+
+    // 6. Active unplayed seed whose target fingerprint collides with an active custom puzzle -> must not crash or overwrite.
+    let hard2_new_fp: String = sqlx::query_scalar(
+        "SELECT fingerprint FROM puzzles WHERE seed_key = 'seed-eqsearch-hard-2'",
+    )
+    .fetch_one(&tdb.pool)
+    .await
+    .unwrap();
+    let hard2_id = reset_to_legacy(
+        "seed-eqsearch-hard-2",
+        legacy_easy_1_puzzle.clone(),
+        legacy_easy_1_solution.clone(),
+        "Legacy hard-2 note",
+        "legacy-fp-eqsearch-hard-2",
+    )
+    .await;
+    sqlx::query(
+        r#"
+        INSERT INTO puzzles (
+            seed_key, game_type, difficulty, title, author_note, tags,
+            puzzle_data, solution_data, fingerprint, status
+        )
+        VALUES (NULL, 'equation_search', 'hard', 'Custom Colliding Puzzle', NULL, '{}', $1, $2, $3, 'active')
+        "#,
+    )
+    .bind(&legacy_easy_2_puzzle)
+    .bind(&legacy_easy_2_solution)
+    .bind(&hard2_new_fp)
+    .execute(&tdb.pool)
+    .await
+    .unwrap();
+
+    // Run ensure_seeded: 0 newly inserted rows; unplayed active easy-1 refreshes in place.
+    let inserted = app::seeds::ensure_seeded(&tdb.pool)
+        .await
+        .expect("ensure_seeded must refresh unplayed seeds cleanly");
+    assert_eq!(inserted, 0);
+
+    // Verify easy-1 was refreshed to the new embedded layout.
+    let (easy1_fp, easy1_puzzle, easy1_updated_at): (String, Value, chrono::DateTime<chrono::Utc>) =
+        sqlx::query_as("SELECT fingerprint, puzzle_data, updated_at FROM puzzles WHERE id = $1")
+            .bind(easy1_id)
+            .fetch_one(&tdb.pool)
+            .await
+            .unwrap();
+    assert_ne!(easy1_fp, "legacy-fp-eqsearch-easy-1");
+    assert_ne!(easy1_puzzle, legacy_easy_1_puzzle);
+
+    // Re-running ensure_seeded must be a complete no-op (leaving updated_at unchanged).
+    let second_run = app::seeds::ensure_seeded(&tdb.pool).await.unwrap();
+    assert_eq!(second_run, 0);
+    let easy1_updated_at_after: chrono::DateTime<chrono::Utc> =
+        sqlx::query_scalar("SELECT updated_at FROM puzzles WHERE id = $1")
+            .bind(easy1_id)
+            .fetch_one(&tdb.pool)
+            .await
+            .unwrap();
+    assert_eq!(easy1_updated_at_after, easy1_updated_at);
+
+    // Verify easy-2 (in_progress), medium-1 (solved), medium-2 (given_up), hard-1 (archived),
+    // and hard-2 (fingerprint collision) all stayed on their legacy definitions.
+    for (id, expected_fp) in [
+        (easy2_id, "legacy-fp-eqsearch-easy-2"),
+        (med1_id, "legacy-fp-eqsearch-medium-1"),
+        (med2_id, "legacy-fp-eqsearch-medium-2"),
+        (hard1_id, "legacy-fp-eqsearch-hard-1"),
+        (hard2_id, "legacy-fp-eqsearch-hard-2"),
+    ] {
+        let fp: String = sqlx::query_scalar("SELECT fingerprint FROM puzzles WHERE id = $1")
+            .bind(id)
+            .fetch_one(&tdb.pool)
+            .await
+            .unwrap();
+        assert_eq!(fp, expected_fp);
+    }
+
+    // Verify user A can still complete their in_progress legacy easy-2 puzzle via HTTP play.
+    let step1: Value = client_a
+        .post(format!("{base_url}/api/puzzles/{easy2_id}/play"))
+        .json(&json!({ "action": "select_line", "start": [0, 4], "end": [4, 4] }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(step1["progress"]["status"], "in_progress");
+    assert_eq!(
+        step1["progress"]["stateData"]["found"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    let step2: Value = client_a
+        .post(format!("{base_url}/api/puzzles/{easy2_id}/play"))
+        .json(&json!({ "action": "select_line", "start": [4, 0], "end": [4, 4] }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(step2["progress"]["status"], "solved");
+    assert!(step2["solution"].is_object());
+
+    tdb.teardown().await;
+}
