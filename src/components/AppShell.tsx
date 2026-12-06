@@ -80,9 +80,9 @@ function AppShellContent(props: { store: LocalProgressStore }) {
 
   onSettled(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === DIFFICULTY_STORAGE_KEY) {
+      if (e.key === null || e.key === DIFFICULTY_STORAGE_KEY) {
         setDifficultyState(loadSavedDifficulty());
-        return;
+        if (e.key !== null) return;
       }
       if (e.key !== null && !e.key.startsWith(PROGRESS_KEY_PREFIX)) return;
       refreshOverview();

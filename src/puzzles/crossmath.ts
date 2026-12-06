@@ -63,7 +63,7 @@ export function parseCrossmathSolution(raw: unknown): CrossmathSolution | null {
   if (!isPlainObject(raw)) return null;
   if (hasOnlyKeys(raw, ["values"]) !== null) return null;
   if (!isPlainObject(raw.values)) return null;
-  const values: Record<string, string> = {};
+  const values: Record<string, string> = Object.create(null);
   for (const [k, v] of Object.entries(raw.values)) {
     if (typeof v !== "string") return null;
     values[k] = v;
