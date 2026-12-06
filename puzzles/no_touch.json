@@ -1162,7 +1162,7 @@
   {
     "difficulty": "easy",
     "title": "Bridge Anchors",
-    "authorNote": "Place 1 and 9 to break open the hex bridge.",
+    "authorNote": "Use the four fixed anchors to narrow neighboring digits across the hex bridge.",
     "tags": [
       "4-givens"
     ],
@@ -2177,9 +2177,9 @@
   {
     "difficulty": "medium",
     "title": "Sparse Bridge",
-    "authorNote": "Pencil notes help track +/-1 exclusions.",
+    "authorNote": "Four clues anchor this hex bridge; pencil notes help track +/-1 exclusions.",
     "tags": [
-      "3-givens"
+      "4-givens"
     ],
     "puzzleData": {
       "nodes": [
@@ -2193,7 +2193,7 @@
           "id": 1,
           "x": 8,
           "y": 1,
-          "given": null
+          "given": 3
         },
         {
           "id": 2,
@@ -2467,7 +2467,7 @@
   {
     "difficulty": "medium",
     "title": "Kite Balance",
-    "authorNote": "Find where 1 and 9 can safely sit.",
+    "authorNote": "Use the fixed digits to eliminate +/-1 neighbors around the kite.",
     "tags": [
       "4-givens"
     ],

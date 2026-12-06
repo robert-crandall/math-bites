@@ -380,8 +380,7 @@
     "authorNote": "3^2 - 8 leaves 1 cleanly.",
     "tags": [
       "4-numbers",
-      "exponent",
-      "factorial"
+      "exponent"
     ],
     "puzzleData": {
       "numbers": [
@@ -398,7 +397,7 @@
   {
     "difficulty": "hard",
     "title": "Root Power Five",
-    "authorNote": "Raise 1 to an exponent built from the remaining three tiles.",
+    "authorNote": "Square root of 9 and subtraction build a clean unit base.",
     "tags": [
       "5-numbers",
       "sqrt",
@@ -419,29 +418,8 @@
   },
   {
     "difficulty": "hard",
-    "title": "Five Factorial Bridge",
-    "authorNote": "Use 4! = 24 to balance the sum of the other four numbers.",
-    "tags": [
-      "5-numbers",
-      "factorial"
-    ],
-    "puzzleData": {
-      "numbers": [
-        4,
-        5,
-        6,
-        6,
-        7
-      ]
-    },
-    "solutionData": {
-      "expression": "4! / (5 + 6 + 6 + 7)"
-    }
-  },
-  {
-    "difficulty": "hard",
     "title": "Hundred-Twenty Match",
-    "authorNote": "5! = 120 equals 10 * 6 * 2.",
+    "authorNote": "5! = 120 cancels cleanly against 10 * 6 * (4 - 2).",
     "tags": [
       "5-numbers",
       "factorial"
@@ -462,7 +440,7 @@
   {
     "difficulty": "hard",
     "title": "Exact Sixteen",
-    "authorNote": "Build 16 on top with a power and 16 below.",
+    "authorNote": "Build 16 on top with 2^4 and 16 below using sqrt(9).",
     "tags": [
       "5-numbers",
       "exponent",
@@ -483,45 +461,66 @@
   },
   {
     "difficulty": "hard",
-    "title": "Cube Summit",
-    "authorNote": "3^3 = 27 balances 10 + 9 + 8.",
+    "title": "Twenty-Four Balance",
+    "authorNote": "Use 4! = 24 to balance the sum 10 + 8 + 5 + 1.",
     "tags": [
       "5-numbers",
-      "exponent"
+      "factorial"
     ],
     "puzzleData": {
       "numbers": [
-        3,
-        3,
+        1,
+        4,
+        5,
         8,
-        9,
         10
       ]
     },
     "solutionData": {
-      "expression": "(3 ^ 3) / (10 + 9 + 8)"
+      "expression": "4! / (10 + 8 + 5 + 1)"
     }
   },
   {
     "difficulty": "hard",
-    "title": "Double Factorial Mix",
-    "authorNote": "Pair 4! and sqrt(4) to reach 26/26.",
+    "title": "Cube & Root Five",
+    "authorNote": "2^3 = 8 pairs with sqrt(9) = 3 to cancel 10 + 1.",
     "tags": [
       "5-numbers",
-      "factorial",
+      "exponent",
       "sqrt"
     ],
     "puzzleData": {
       "numbers": [
-        4,
-        4,
-        7,
+        1,
+        2,
+        3,
         9,
         10
       ]
     },
     "solutionData": {
-      "expression": "(4! + sqrt(4)) / (10 + 9 + 7)"
+      "expression": "(2 ^ 3 + sqrt(9)) / (10 + 1)"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Factorial Quotient",
+    "authorNote": "3! + 4! = 30 matches 10 * (8 - 5).",
+    "tags": [
+      "5-numbers",
+      "factorial"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        4,
+        5,
+        8,
+        10
+      ]
+    },
+    "solutionData": {
+      "expression": "(4! + 3!) / (10 * (8 - 5))"
     }
   }
 ]

@@ -414,7 +414,7 @@
   {
     "difficulty": "easy",
     "title": "Loop Warmup",
-    "authorNote": "Four intersecting equations with 3-4 tiles.",
+    "authorNote": "Four interlocking 5x5 equations with 3 tiles (addition, multiplication and subtraction).",
     "tags": [
       "5x5"
     ],
@@ -474,8 +474,8 @@
   },
   {
     "difficulty": "easy",
-    "title": "Corner Sum",
-    "authorNote": "Follow the vertical products to place the tiles.",
+    "title": "Corner Cross",
+    "authorNote": "Four interlocking 5x5 equations with 4 tiles (multiplication, subtraction and addition).",
     "tags": [
       "5x5"
     ],
@@ -538,7 +538,7 @@
   {
     "difficulty": "easy",
     "title": "Bridge Four",
-    "authorNote": "Clean arithmetic loop in a compact 5x5.",
+    "authorNote": "Four interlocking 5x5 equations with 3 tiles (subtraction, division and multiplication).",
     "tags": [
       "5x5"
     ],
@@ -599,7 +599,7 @@
   {
     "difficulty": "easy",
     "title": "Twin Cross",
-    "authorNote": "Two rows and two columns meet cleanly.",
+    "authorNote": "Four interlocking 5x5 equations with 4 tiles (addition, subtraction and multiplication).",
     "tags": [
       "5x5"
     ],
@@ -661,8 +661,8 @@
   },
   {
     "difficulty": "easy",
-    "title": "Exact Loop",
-    "authorNote": "Watch the division column to anchor your tiles.",
+    "title": "Product Loop",
+    "authorNote": "Four interlocking 5x5 equations with 3 tiles (multiplication and addition).",
     "tags": [
       "5x5"
     ],
@@ -723,7 +723,7 @@
   {
     "difficulty": "easy",
     "title": "Compact Plus",
-    "authorNote": "Friendly 5x5 crossword with 4 tiles.",
+    "authorNote": "Four interlocking 5x5 equations with 4 tiles (multiplication, subtraction and addition).",
     "tags": [
       "5x5"
     ],
@@ -786,7 +786,7 @@
   {
     "difficulty": "easy",
     "title": "Quick Lattice",
-    "authorNote": "A brisk 5x5 number crossword.",
+    "authorNote": "Four interlocking 5x5 equations with 3 tiles (addition and subtraction).",
     "tags": [
       "5x5"
     ],
@@ -847,7 +847,7 @@
   {
     "difficulty": "medium",
     "title": "Full Lattice",
-    "authorNote": "Six interlocking equations across a 5x5 grid.",
+    "authorNote": "Six interlocking 5x5 equations across 5 blanks (subtraction, addition, division and multiplication).",
     "tags": [
       "5x5"
     ],
@@ -912,7 +912,7 @@
   {
     "difficulty": "medium",
     "title": "Cross Grid",
-    "authorNote": "Every row and column forms a true equation.",
+    "authorNote": "Six interlocking 5x5 equations across 6 blanks (multiplication, addition and subtraction).",
     "tags": [
       "5x5"
     ],
@@ -979,7 +979,7 @@
   {
     "difficulty": "medium",
     "title": "Factor Frame",
-    "authorNote": "Use the multiplication runs to pin down five tiles.",
+    "authorNote": "Six interlocking 5x5 equations across 5 blanks (multiplication, division and subtraction).",
     "tags": [
       "5x5"
     ],
@@ -1044,7 +1044,7 @@
   {
     "difficulty": "medium",
     "title": "Balanced Matrix",
-    "authorNote": "Six equations balanced across five blanks.",
+    "authorNote": "Six interlocking 5x5 equations across 6 blanks (subtraction, addition and division).",
     "tags": [
       "5x5"
     ],
@@ -1111,7 +1111,7 @@
   {
     "difficulty": "medium",
     "title": "Ratio Matrix",
-    "authorNote": "Clean divisions anchor the middle row.",
+    "authorNote": "Six interlocking 5x5 equations across 5 blanks (addition, division, multiplication and subtraction).",
     "tags": [
       "5x5"
     ],
@@ -1176,7 +1176,7 @@
   {
     "difficulty": "medium",
     "title": "Sum & Product",
-    "authorNote": "Six interlocking runs with 5-6 tiles.",
+    "authorNote": "Six interlocking 5x5 equations across 6 blanks (subtraction, multiplication and addition).",
     "tags": [
       "5x5"
     ],
@@ -1243,7 +1243,7 @@
   {
     "difficulty": "medium",
     "title": "Tight Mesh",
-    "authorNote": "Every tile satisfies both a row and a column.",
+    "authorNote": "Six interlocking 5x5 equations across 5 blanks (subtraction, addition, division and multiplication).",
     "tags": [
       "5x5"
     ],
@@ -1308,7 +1308,7 @@
   {
     "difficulty": "hard",
     "title": "Precedence Loop",
-    "authorNote": "Two-operator rows where * and / bind tighter than + and -.",
+    "authorNote": "Wide 5x7 precedence crossword with 7 tiles (addition, multiplication and subtraction).",
     "tags": [
       "5x7"
     ],
@@ -1386,8 +1386,8 @@
   },
   {
     "difficulty": "hard",
-    "title": "Seven-Tile Span",
-    "authorNote": "Wide 5x7 crossword mixing precedence and division.",
+    "title": "Eight-Tile Span",
+    "authorNote": "Wide 5x7 precedence crossword with 8 tiles (multiplication, subtraction, division and addition).",
     "tags": [
       "5x7"
     ],
@@ -1468,7 +1468,7 @@
   {
     "difficulty": "hard",
     "title": "Double Bind",
-    "authorNote": "Check order of operations on both horizontal rows.",
+    "authorNote": "Wide 5x7 precedence crossword with 7 tiles (addition, multiplication, subtraction and division).",
     "tags": [
       "5x7"
     ],
@@ -1547,7 +1547,7 @@
   {
     "difficulty": "hard",
     "title": "Wide Bridge",
-    "authorNote": "Four vertical columns cross two long equations.",
+    "authorNote": "Wide 5x7 precedence crossword with 8 tiles (addition, multiplication, division and subtraction).",
     "tags": [
       "5x7"
     ],
@@ -1628,7 +1628,7 @@
   {
     "difficulty": "hard",
     "title": "Operator Mesh",
-    "authorNote": "Precedence rules settle the seven blank slots.",
+    "authorNote": "Wide 5x7 precedence crossword with 7 tiles (addition, multiplication and subtraction).",
     "tags": [
       "5x7"
     ],
@@ -1707,7 +1707,7 @@
   {
     "difficulty": "hard",
     "title": "Grand Crossmath",
-    "authorNote": "Full 5x7 precedence puzzle with 7-8 tiles.",
+    "authorNote": "Wide 5x7 precedence crossword with 8 tiles (addition, multiplication and subtraction).",
     "tags": [
       "5x7"
     ],

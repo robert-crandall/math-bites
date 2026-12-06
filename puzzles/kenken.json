@@ -945,7 +945,7 @@
   },
   {
     "difficulty": "easy",
-    "title": "Three-Cage Sprint",
+    "title": "Five-Cage Sprint",
     "authorNote": "Friendly 3x3 arithmetic grid.",
     "tags": [
       "3x3"
@@ -1141,7 +1141,7 @@
   },
   {
     "difficulty": "easy",
-    "title": "Corner Sum",
+    "title": "Corner Cages",
     "authorNote": "Crisp 3x3 with a single fixed anchor.",
     "tags": [
       "3x3"
@@ -1239,8 +1239,8 @@
   },
   {
     "difficulty": "easy",
-    "title": "Trio Product",
-    "authorNote": "Spot the multiplication cage first.",
+    "title": "Trio Ratios",
+    "authorNote": "3x3 grid using addition and division.",
     "tags": [
       "3x3"
     ],
@@ -1632,7 +1632,7 @@
   {
     "difficulty": "medium",
     "title": "Four-Square Mix",
-    "authorNote": "Balanced 4x4 with all four operations.",
+    "authorNote": "Balanced 4x4 using multiplication, addition and subtraction.",
     "tags": [
       "4x4"
     ],
@@ -2243,8 +2243,8 @@
   },
   {
     "difficulty": "medium",
-    "title": "Divide & Conquer Four",
-    "authorNote": "Division pairs narrow candidates fast.",
+    "title": "Product & Sum Four",
+    "authorNote": "4x4 grid combining addition, multiplication and subtraction.",
     "tags": [
       "4x4"
     ],

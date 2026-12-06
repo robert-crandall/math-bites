@@ -252,32 +252,32 @@
   {
     "difficulty": "easy",
     "title": "Quick Double",
-    "authorNote": "A 2-step combination reaching 90 cleanly.",
+    "authorNote": "Reaches 90 cleanly in 2 steps (minimum 2+ steps).",
     "tags": [
       "2-steps"
     ],
     "puzzleData": {
       "numbers": [
         2,
-        3,
-        7,
+        4,
+        5,
         8,
-        14,
-        20
+        10,
+        25
       ],
       "target": 90
     },
     "solutionData": {
       "steps": [
         {
-          "left": 4,
-          "op": "*",
-          "right": 2
+          "left": 2,
+          "op": "+",
+          "right": 1
         },
         {
           "left": 6,
-          "op": "-",
-          "right": 3
+          "op": "*",
+          "right": 4
         }
       ]
     }
@@ -285,120 +285,20 @@
   {
     "difficulty": "easy",
     "title": "Crisp Target",
-    "authorNote": "A 2-step combination reaching 115 cleanly.",
+    "authorNote": "Reaches 150 cleanly in 2 steps (minimum 2+ steps).",
     "tags": [
       "2-steps"
     ],
     "puzzleData": {
       "numbers": [
-        6,
-        9,
-        10,
-        15,
-        16,
-        25
-      ],
-      "target": 115
-    },
-    "solutionData": {
-      "steps": [
-        {
-          "left": 3,
-          "op": "*",
-          "right": 0
-        },
-        {
-          "left": 6,
-          "op": "+",
-          "right": 5
-        }
-      ]
-    }
-  },
-  {
-    "difficulty": "easy",
-    "title": "Gentle Climb",
-    "authorNote": "A 2-step combination reaching 84 cleanly.",
-    "tags": [
-      "2-steps"
-    ],
-    "puzzleData": {
-      "numbers": [
+        2,
         3,
-        11,
-        12,
-        16,
+        5,
+        7,
         19,
         25
       ],
-      "target": 84
-    },
-    "solutionData": {
-      "steps": [
-        {
-          "left": 2,
-          "op": "+",
-          "right": 3
-        },
-        {
-          "left": 6,
-          "op": "*",
-          "right": 0
-        }
-      ]
-    }
-  },
-  {
-    "difficulty": "easy",
-    "title": "Clean Quotient",
-    "authorNote": "A 2-step path using exact division (starts with 30 x 15 = 450).",
-    "tags": [
-      "division",
-      "2-steps"
-    ],
-    "puzzleData": {
-      "numbers": [
-        2,
-        3,
-        8,
-        13,
-        15,
-        30
-      ],
       "target": 150
-    },
-    "solutionData": {
-      "steps": [
-        {
-          "left": 5,
-          "op": "*",
-          "right": 4
-        },
-        {
-          "left": 6,
-          "op": "/",
-          "right": 1
-        }
-      ]
-    }
-  },
-  {
-    "difficulty": "easy",
-    "title": "Round Step",
-    "authorNote": "A 3-step combination reaching 188 cleanly.",
-    "tags": [
-      "3-steps"
-    ],
-    "puzzleData": {
-      "numbers": [
-        2,
-        10,
-        12,
-        14,
-        16,
-        30
-      ],
-      "target": 188
     },
     "solutionData": {
       "steps": [
@@ -408,9 +308,109 @@
           "right": 1
         },
         {
-          "left": 3,
+          "left": 6,
+          "op": "*",
+          "right": 5
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Gentle Climb",
+    "authorNote": "Reaches 90 cleanly in 2 steps (minimum 2+ steps).",
+    "tags": [
+      "2-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        5,
+        6,
+        10,
+        12,
+        16,
+        25
+      ],
+      "target": 90
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "-",
+          "right": 4
+        },
+        {
+          "left": 6,
           "op": "*",
           "right": 2
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Exact Ratio",
+    "authorNote": "Requires at least 2 steps; one 2-step path starts with 12 x 30 = 360.",
+    "tags": [
+      "division",
+      "2-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        4,
+        10,
+        12,
+        13,
+        18,
+        30
+      ],
+      "target": 90
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 2,
+          "op": "*",
+          "right": 5
+        },
+        {
+          "left": 6,
+          "op": "/",
+          "right": 0
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Round Step",
+    "authorNote": "Reaches 145 cleanly in 3 steps (minimum 2+ steps).",
+    "tags": [
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        4,
+        5,
+        6,
+        12,
+        13,
+        20
+      ],
+      "target": 145
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 0
+        },
+        {
+          "left": 4,
+          "op": "*",
+          "right": 1
         },
         {
           "left": 6,
@@ -423,37 +423,38 @@
   {
     "difficulty": "easy",
     "title": "Smooth Sum",
-    "authorNote": "A 3-step combination reaching 170 cleanly.",
+    "authorNote": "Requires at least 2 steps; one 3-step path starts with 30 x 11 = 330.",
     "tags": [
+      "division",
       "3-steps"
     ],
     "puzzleData": {
       "numbers": [
-        3,
-        5,
-        8,
+        2,
+        4,
+        11,
         12,
         19,
-        25
+        30
       ],
-      "target": 170
+      "target": 146
     },
     "solutionData": {
       "steps": [
         {
-          "left": 3,
-          "op": "-",
+          "left": 5,
+          "op": "*",
+          "right": 2
+        },
+        {
+          "left": 6,
+          "op": "/",
           "right": 0
         },
         {
-          "left": 5,
-          "op": "+",
-          "right": 6
-        },
-        {
           "left": 7,
-          "op": "*",
-          "right": 1
+          "op": "-",
+          "right": 4
         }
       ]
     }
@@ -461,37 +462,37 @@
   {
     "difficulty": "easy",
     "title": "Pocket Product",
-    "authorNote": "A 3-step combination reaching 200 cleanly.",
+    "authorNote": "Reaches 197 cleanly in 3 steps (minimum 2+ steps).",
     "tags": [
       "3-steps"
     ],
     "puzzleData": {
       "numbers": [
         3,
-        4,
+        7,
         10,
-        12,
         14,
-        30
+        16,
+        25
       ],
-      "target": 200
+      "target": 197
     },
     "solutionData": {
       "steps": [
         {
-          "left": 5,
-          "op": "-",
-          "right": 4
+          "left": 4,
+          "op": "+",
+          "right": 0
         },
         {
-          "left": 6,
-          "op": "+",
-          "right": 1
+          "left": 2,
+          "op": "*",
+          "right": 6
         },
         {
           "left": 7,
-          "op": "*",
-          "right": 2
+          "op": "+",
+          "right": 1
         }
       ]
     }
@@ -499,37 +500,37 @@
   {
     "difficulty": "medium",
     "title": "Midday Merge",
-    "authorNote": "A 3-step combination reaching 300 cleanly.",
+    "authorNote": "Reaches 270 cleanly in 3 steps (minimum 3+ steps).",
     "tags": [
       "3-steps"
     ],
     "puzzleData": {
       "numbers": [
         3,
-        12,
-        14,
-        18,
+        4,
+        5,
+        15,
         19,
-        30
+        25
       ],
-      "target": 300
+      "target": 270
     },
     "solutionData": {
       "steps": [
         {
           "left": 4,
-          "op": "*",
-          "right": 3
-        },
-        {
-          "left": 5,
-          "op": "+",
+          "op": "-",
           "right": 1
         },
         {
           "left": 6,
-          "op": "-",
-          "right": 7
+          "op": "+",
+          "right": 0
+        },
+        {
+          "left": 7,
+          "op": "*",
+          "right": 3
         }
       ]
     }
@@ -537,38 +538,38 @@
   {
     "difficulty": "medium",
     "title": "Split Pivot",
-    "authorNote": "A 3-step path using exact division (starts with 30 / 10 = 3).",
+    "authorNote": "Requires at least 3 steps; one 3-step path starts with 12 x 50 = 600.",
     "tags": [
       "division",
       "3-steps"
     ],
     "puzzleData": {
       "numbers": [
-        4,
-        10,
-        11,
-        13,
+        2,
+        8,
+        12,
+        18,
         19,
-        30
+        50
       ],
-      "target": 212
+      "target": 291
     },
     "solutionData": {
       "steps": [
         {
-          "left": 5,
-          "op": "/",
-          "right": 1
-        },
-        {
           "left": 2,
           "op": "*",
-          "right": 4
+          "right": 5
         },
         {
           "left": 6,
-          "op": "+",
-          "right": 7
+          "op": "-",
+          "right": 3
+        },
+        {
+          "left": 7,
+          "op": "/",
+          "right": 0
         }
       ]
     }
@@ -576,20 +577,20 @@
   {
     "difficulty": "medium",
     "title": "Factor Swing",
-    "authorNote": "A 3-step combination reaching 333 cleanly.",
+    "authorNote": "Reaches 255 cleanly in 3 steps (minimum 3+ steps).",
     "tags": [
       "3-steps"
     ],
     "puzzleData": {
       "numbers": [
-        4,
-        5,
-        10,
+        7,
+        8,
+        11,
         12,
-        19,
+        14,
         25
       ],
-      "target": 333
+      "target": 255
     },
     "solutionData": {
       "steps": [
@@ -599,14 +600,14 @@
           "right": 3
         },
         {
-          "left": 6,
+          "left": 5,
           "op": "*",
-          "right": 4
+          "right": 2
         },
         {
           "left": 7,
-          "op": "+",
-          "right": 2
+          "op": "-",
+          "right": 6
         }
       ]
     }
@@ -614,42 +615,42 @@
   {
     "difficulty": "medium",
     "title": "Stepping Stones",
-    "authorNote": "A 4-step combination reaching 386 cleanly.",
+    "authorNote": "Reaches 387 cleanly in 4 steps (minimum 3+ steps).",
     "tags": [
       "4-steps"
     ],
     "puzzleData": {
       "numbers": [
+        3,
         5,
+        6,
+        10,
         11,
-        12,
-        17,
-        19,
-        50
+        25
       ],
-      "target": 386
+      "target": 387
     },
     "solutionData": {
       "steps": [
         {
           "left": 5,
           "op": "*",
+          "right": 1
+        },
+        {
+          "left": 3,
+          "op": "+",
+          "right": 6
+        },
+        {
+          "left": 7,
+          "op": "-",
           "right": 2
         },
         {
-          "left": 1,
-          "op": "*",
-          "right": 4
-        },
-        {
-          "left": 6,
-          "op": "-",
-          "right": 0
-        },
-        {
           "left": 8,
-          "op": "-",
-          "right": 7
+          "op": "*",
+          "right": 0
         }
       ]
     }
@@ -657,43 +658,43 @@
   {
     "difficulty": "medium",
     "title": "Ratio Boost",
-    "authorNote": "A 4-step path using exact division (starts with 9 x 11 = 99).",
+    "authorNote": "Requires at least 3 steps; one 4-step path starts with 14 x 3 = 42.",
     "tags": [
       "division",
       "4-steps"
     ],
     "puzzleData": {
       "numbers": [
+        2,
+        3,
         4,
-        5,
-        8,
-        9,
-        11,
+        6,
+        14,
         30
       ],
-      "target": 203
+      "target": 224
     },
     "solutionData": {
       "steps": [
         {
-          "left": 3,
+          "left": 4,
           "op": "*",
-          "right": 4
+          "right": 1
+        },
+        {
+          "left": 0,
+          "op": "+",
+          "right": 5
         },
         {
           "left": 6,
-          "op": "*",
-          "right": 2
-        },
-        {
-          "left": 7,
           "op": "/",
-          "right": 0
+          "right": 3
         },
         {
           "left": 8,
-          "op": "+",
-          "right": 1
+          "op": "*",
+          "right": 7
         }
       ]
     }
@@ -701,41 +702,42 @@
   {
     "difficulty": "medium",
     "title": "Twin Branches",
-    "authorNote": "A 4-step combination reaching 244 cleanly.",
+    "authorNote": "Requires at least 3 steps; one 4-step path starts with 50 + 18 = 68.",
     "tags": [
+      "division",
       "4-steps"
     ],
     "puzzleData": {
       "numbers": [
-        3,
-        9,
-        13,
-        16,
+        2,
+        4,
+        8,
+        15,
         18,
-        30
+        50
       ],
-      "target": 244
+      "target": 255
     },
     "solutionData": {
       "steps": [
         {
-          "left": 2,
+          "left": 5,
+          "op": "+",
+          "right": 4
+        },
+        {
+          "left": 6,
           "op": "*",
           "right": 3
         },
         {
-          "left": 6,
+          "left": 2,
           "op": "-",
-          "right": 0
-        },
-        {
-          "left": 5,
-          "op": "+",
           "right": 1
         },
         {
           "left": 7,
-          "op": "+",
+          "op": "/",
           "right": 8
         }
       ]
@@ -744,43 +746,43 @@
   {
     "difficulty": "medium",
     "title": "Clean Remainder",
-    "authorNote": "A 4-step path using exact division (starts with 10 x 8 = 80).",
+    "authorNote": "Requires at least 3 steps; one 4-step path starts with 30 / 3 = 10.",
     "tags": [
       "division",
       "4-steps"
     ],
     "puzzleData": {
       "numbers": [
-        2,
-        5,
+        3,
         8,
-        10,
-        12,
-        50
+        11,
+        13,
+        14,
+        30
       ],
-      "target": 325
+      "target": 341
     },
     "solutionData": {
       "steps": [
         {
-          "left": 3,
-          "op": "*",
-          "right": 2
+          "left": 5,
+          "op": "/",
+          "right": 0
         },
         {
-          "left": 5,
+          "left": 6,
           "op": "+",
-          "right": 6
+          "right": 3
         },
         {
           "left": 7,
-          "op": "*",
+          "op": "+",
           "right": 1
         },
         {
           "left": 8,
-          "op": "/",
-          "right": 0
+          "op": "*",
+          "right": 2
         }
       ]
     }
@@ -788,47 +790,47 @@
   {
     "difficulty": "hard",
     "title": "Deep Forge",
-    "authorNote": "A 5-step combination reaching 610 cleanly.",
+    "authorNote": "Reaches 573 cleanly in 5 steps (minimum 4+ steps).",
     "tags": [
       "5-steps"
     ],
     "puzzleData": {
       "numbers": [
-        7,
-        8,
-        11,
-        15,
+        2,
+        12,
         16,
-        25
+        18,
+        19,
+        20
       ],
-      "target": 610
+      "target": 573
     },
     "solutionData": {
       "steps": [
         {
           "left": 2,
           "op": "*",
-          "right": 0
-        },
-        {
-          "left": 6,
-          "op": "*",
           "right": 1
         },
         {
-          "left": 5,
+          "left": 3,
+          "op": "*",
+          "right": 5
+        },
+        {
+          "left": 0,
           "op": "+",
           "right": 7
         },
         {
-          "left": 8,
-          "op": "-",
-          "right": 3
+          "left": 6,
+          "op": "+",
+          "right": 4
         },
         {
-          "left": 9,
-          "op": "-",
-          "right": 4
+          "left": 8,
+          "op": "+",
+          "right": 9
         }
       ]
     }
@@ -836,7 +838,7 @@
   {
     "difficulty": "hard",
     "title": "Quotient Ladder",
-    "authorNote": "A 5-step path using exact division (starts with 16 / 4 = 4).",
+    "authorNote": "Requires at least 4 steps; one 5-step path starts with 50 + 2 = 52.",
     "tags": [
       "division",
       "5-steps"
@@ -844,21 +846,16 @@
     "puzzleData": {
       "numbers": [
         2,
-        4,
-        14,
-        16,
-        18,
+        5,
+        9,
+        15,
+        17,
         50
       ],
-      "target": 460
+      "target": 511
     },
     "solutionData": {
       "steps": [
-        {
-          "left": 3,
-          "op": "/",
-          "right": 1
-        },
         {
           "left": 5,
           "op": "+",
@@ -870,9 +867,62 @@
           "right": 4
         },
         {
-          "left": 6,
+          "left": 7,
           "op": "*",
-          "right": 7
+          "right": 3
+        },
+        {
+          "left": 8,
+          "op": "/",
+          "right": 1
+        },
+        {
+          "left": 6,
+          "op": "+",
+          "right": 9
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Full Board",
+    "authorNote": "Reaches 443 cleanly in 5 steps (minimum 4+ steps).",
+    "tags": [
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        6,
+        7,
+        13,
+        18,
+        20
+      ],
+      "target": 443
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 4
+        },
+        {
+          "left": 3,
+          "op": "*",
+          "right": 2
+        },
+        {
+          "left": 7,
+          "op": "-",
+          "right": 0
+        },
+        {
+          "left": 6,
+          "op": "-",
+          "right": 1
         },
         {
           "left": 9,
@@ -884,97 +934,49 @@
   },
   {
     "difficulty": "hard",
-    "title": "Full Board",
-    "authorNote": "A 5-step combination reaching 584 cleanly.",
-    "tags": [
-      "5-steps"
-    ],
-    "puzzleData": {
-      "numbers": [
-        6,
-        7,
-        10,
-        11,
-        19,
-        50
-      ],
-      "target": 584
-    },
-    "solutionData": {
-      "steps": [
-        {
-          "left": 3,
-          "op": "*",
-          "right": 0
-        },
-        {
-          "left": 5,
-          "op": "+",
-          "right": 1
-        },
-        {
-          "left": 2,
-          "op": "*",
-          "right": 6
-        },
-        {
-          "left": 4,
-          "op": "+",
-          "right": 7
-        },
-        {
-          "left": 8,
-          "op": "-",
-          "right": 9
-        }
-      ]
-    }
-  },
-  {
-    "difficulty": "hard",
     "title": "Sharp Detour",
-    "authorNote": "A 5-step path using exact division (starts with 20 / 4 = 5).",
+    "authorNote": "Requires at least 4 steps; one 5-step path starts with 5 - 2 = 3.",
     "tags": [
       "division",
       "5-steps"
     ],
     "puzzleData": {
       "numbers": [
+        2,
         3,
-        4,
-        7,
+        5,
         9,
-        13,
+        10,
         20
       ],
-      "target": 467
+      "target": 597
     },
     "solutionData": {
       "steps": [
         {
-          "left": 5,
-          "op": "/",
-          "right": 1
-        },
-        {
-          "left": 4,
-          "op": "+",
-          "right": 3
-        },
-        {
-          "left": 7,
-          "op": "*",
+          "left": 2,
+          "op": "-",
           "right": 0
         },
         {
-          "left": 2,
-          "op": "*",
-          "right": 8
+          "left": 3,
+          "op": "/",
+          "right": 6
         },
         {
-          "left": 6,
-          "op": "+",
-          "right": 9
+          "left": 4,
+          "op": "*",
+          "right": 1
+        },
+        {
+          "left": 8,
+          "op": "*",
+          "right": 5
+        },
+        {
+          "left": 9,
+          "op": "-",
+          "right": 7
         }
       ]
     }
@@ -982,43 +984,42 @@
   {
     "difficulty": "hard",
     "title": "Peak Combine",
-    "authorNote": "A 5-step path using exact division (starts with 5 + 20 = 25).",
+    "authorNote": "Reaches 617 cleanly in 5 steps (minimum 4+ steps).",
     "tags": [
-      "division",
       "5-steps"
     ],
     "puzzleData": {
       "numbers": [
         5,
-        6,
         9,
-        17,
+        10,
         18,
+        19,
         20
       ],
-      "target": 437
+      "target": 617
     },
     "solutionData": {
       "steps": [
         {
-          "left": 0,
+          "left": 5,
           "op": "+",
-          "right": 5
-        },
-        {
-          "left": 4,
-          "op": "/",
           "right": 2
         },
         {
-          "left": 7,
+          "left": 4,
+          "op": "*",
+          "right": 3
+        },
+        {
+          "left": 6,
           "op": "*",
           "right": 1
         },
         {
-          "left": 3,
-          "op": "*",
-          "right": 6
+          "left": 7,
+          "op": "+",
+          "right": 0
         },
         {
           "left": 8,
@@ -1031,48 +1032,48 @@
   {
     "difficulty": "hard",
     "title": "Master Merge",
-    "authorNote": "A 5-step path using exact division (starts with 9 x 50 = 450).",
+    "authorNote": "Requires at least 4 steps; one 5-step path starts with 25 - 8 = 17.",
     "tags": [
       "division",
       "5-steps"
     ],
     "puzzleData": {
       "numbers": [
-        4,
         5,
-        7,
-        9,
+        8,
+        10,
+        15,
         17,
-        50
+        25
       ],
-      "target": 643
+      "target": 751
     },
     "solutionData": {
       "steps": [
         {
-          "left": 3,
-          "op": "*",
-          "right": 5
-        },
-        {
-          "left": 6,
-          "op": "/",
+          "left": 5,
+          "op": "-",
           "right": 1
         },
         {
-          "left": 7,
+          "left": 2,
           "op": "*",
-          "right": 2
+          "right": 3
+        },
+        {
+          "left": 4,
+          "op": "/",
+          "right": 6
+        },
+        {
+          "left": 0,
+          "op": "*",
+          "right": 7
         },
         {
           "left": 8,
           "op": "+",
-          "right": 4
-        },
-        {
-          "left": 9,
-          "op": "-",
-          "right": 0
+          "right": 9
         }
       ]
     }

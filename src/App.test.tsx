@@ -30,7 +30,7 @@ describe("Math Bites static PWA shell", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders Quick Play Home directly with all 48 curated puzzles and switches themes", () => {
+  it("renders Quick Play Home directly with the curated puzzle catalog and switches themes", () => {
     const setTheme = vi.fn();
     window.appTheme = {
       choices: [

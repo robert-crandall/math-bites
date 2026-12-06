@@ -153,8 +153,8 @@
   },
   {
     "difficulty": "easy",
-    "title": "Lucky Seven",
-    "authorNote": "Multiply into the fifties.",
+    "title": "Fifty-Four",
+    "authorNote": "Single-digit multiplication into the fifties.",
     "tags": [
       "multiplication"
     ],
@@ -228,8 +228,8 @@
   },
   {
     "difficulty": "medium",
-    "title": "Dozen Times",
-    "authorNote": "Two-digit multiplication under 100.",
+    "title": "Sixteen Fours",
+    "authorNote": "Two-digit times single-digit hitting a square.",
     "tags": [
       "multiplication"
     ],
@@ -258,7 +258,7 @@
   },
   {
     "difficulty": "medium",
-    "title": "Quarter Split",
+    "title": "Clean Sixteen",
     "authorNote": "Exact division with a teen quotient.",
     "tags": [
       "division"
