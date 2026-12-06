@@ -1,0 +1,414 @@
+[
+  {
+    "difficulty": "easy",
+    "title": "Crisp Cross",
+    "authorNote": "Four interlocking equations with 3 tiles.",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "+",
+          "",
+          "=",
+          "10"
+        ],
+        [
+          "*",
+          null,
+          "-",
+          null,
+          null
+        ],
+        [
+          "2",
+          null,
+          "2",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "6",
+          "+",
+          "",
+          "=",
+          "11"
+        ]
+      ],
+      "tiles": [
+        "3",
+        "5",
+        "7"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,0": "3",
+        "0,2": "7",
+        "4,2": "5"
+      }
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Clean Split",
+    "authorNote": "Division meets multiplication in a 5x5 loop.",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "-",
+          "",
+          "=",
+          "5"
+        ],
+        [
+          "/",
+          null,
+          "*",
+          null,
+          null
+        ],
+        [
+          "2",
+          null,
+          "",
+          null,
+          null
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          null
+        ],
+        [
+          "",
+          "+",
+          "9",
+          "=",
+          "13"
+        ]
+      ],
+      "tiles": [
+        "3",
+        "3",
+        "4",
+        "8"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,0": "8",
+        "0,2": "3",
+        "2,2": "3",
+        "4,0": "4"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Six-Way Lattice",
+    "authorNote": "Every row and column forms a valid equation.",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "*",
+          "2",
+          "=",
+          ""
+        ],
+        [
+          "/",
+          null,
+          "/",
+          null,
+          "/"
+        ],
+        [
+          "",
+          "*",
+          "",
+          "=",
+          "6"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "2",
+          "*",
+          "",
+          "=",
+          "2"
+        ]
+      ],
+      "tiles": [
+        "1",
+        "12",
+        "2",
+        "3",
+        "6"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,0": "6",
+        "0,4": "12",
+        "2,0": "3",
+        "2,2": "2",
+        "4,2": "1"
+      }
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Cascade Difference",
+    "authorNote": "Six interlocked subtractions with 5 blanks.",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 5,
+      "grid": [
+        [
+          "",
+          "-",
+          "",
+          "=",
+          "9"
+        ],
+        [
+          "-",
+          null,
+          "-",
+          null,
+          "-"
+        ],
+        [
+          "",
+          "-",
+          "2",
+          "=",
+          ""
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "8",
+          "-",
+          "",
+          "=",
+          "5"
+        ]
+      ],
+      "tiles": [
+        "14",
+        "3",
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,0": "14",
+        "0,2": "5",
+        "2,0": "6",
+        "2,4": "4",
+        "4,2": "3"
+      }
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Order of Operations",
+    "authorNote": "Watch operator precedence across the 7-column bars.",
+    "tags": [
+      "5x7"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 7,
+      "grid": [
+        [
+          "",
+          "+",
+          "",
+          "*",
+          "",
+          "=",
+          "14"
+        ],
+        [
+          "*",
+          null,
+          "+",
+          null,
+          "/",
+          null,
+          "+"
+        ],
+        [
+          "",
+          null,
+          "",
+          null,
+          "4",
+          null,
+          "5"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "",
+          "+",
+          "",
+          "*",
+          "1",
+          "=",
+          "19"
+        ]
+      ],
+      "tiles": [
+        "10",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "9"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,0": "2",
+        "0,2": "3",
+        "0,4": "4",
+        "2,0": "5",
+        "2,2": "6",
+        "4,0": "10",
+        "4,2": "9"
+      }
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Quotient Bridge",
+    "authorNote": "Two precedence bars bridged by four vertical equations.",
+    "tags": [
+      "5x7"
+    ],
+    "puzzleData": {
+      "rows": 5,
+      "cols": 7,
+      "grid": [
+        [
+          "",
+          "-",
+          "",
+          "/",
+          "",
+          "=",
+          "16"
+        ],
+        [
+          "/",
+          null,
+          "*",
+          null,
+          "+",
+          null,
+          "-"
+        ],
+        [
+          "",
+          null,
+          "",
+          null,
+          "3",
+          null,
+          "5"
+        ],
+        [
+          "=",
+          null,
+          "=",
+          null,
+          "=",
+          null,
+          "="
+        ],
+        [
+          "5",
+          "+",
+          "",
+          "/",
+          "",
+          "=",
+          "11"
+        ]
+      ],
+      "tiles": [
+        "12",
+        "20",
+        "3",
+        "3",
+        "36",
+        "4",
+        "6"
+      ]
+    },
+    "solutionData": {
+      "values": {
+        "0,0": "20",
+        "0,2": "12",
+        "0,4": "3",
+        "2,0": "4",
+        "2,2": "3",
+        "4,2": "36",
+        "4,4": "6"
+      }
+    }
+  }
+]

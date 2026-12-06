@@ -1,0 +1,94 @@
+[
+  {
+    "difficulty": "easy",
+    "title": "Warmup Sum",
+    "authorNote": "A quick 6-character addition equation.",
+    "tags": [
+      "warmup",
+      "addition"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "9+8=17"
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Times Table",
+    "authorNote": "A crisp 6-character multiplication.",
+    "tags": [
+      "multiplication"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "7*6=42"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Triple Step",
+    "authorNote": "Two-digit times single-digit.",
+    "tags": [
+      "multiplication"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "12*3=36"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Clean Quotient",
+    "authorNote": "Exact integer division with a 2-digit answer.",
+    "tags": [
+      "division"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "84/7=12"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Precedence Check",
+    "authorNote": "Remember multiplication binds tighter than addition.",
+    "tags": [
+      "precedence"
+    ],
+    "puzzleData": {
+      "length": 8,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "2+3*9=29"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Division & Plus",
+    "authorNote": "Mix division and addition in 8 slots.",
+    "tags": [
+      "precedence",
+      "division"
+    ],
+    "puzzleData": {
+      "length": 8,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "56/7+1=9"
+    }
+  }
+]

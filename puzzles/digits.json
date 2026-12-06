@@ -1,0 +1,252 @@
+[
+  {
+    "difficulty": "easy",
+    "title": "Clean Hundred",
+    "authorNote": "Quick two-step warmup past 100.",
+    "tags": [
+      "2-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        4,
+        5,
+        8,
+        12,
+        20
+      ],
+      "target": 104
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 2
+        },
+        {
+          "left": 6,
+          "op": "+",
+          "right": 1
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Warmup Difference",
+    "authorNote": "Build 150 and trim a small sum.",
+    "tags": [
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        4,
+        6,
+        9,
+        15,
+        25
+      ],
+      "target": 138
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 2
+        },
+        {
+          "left": 3,
+          "op": "+",
+          "right": 0
+        },
+        {
+          "left": 6,
+          "op": "-",
+          "right": 7
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Quarter Shift",
+    "authorNote": "Multiply the two largest tiles, then step down.",
+    "tags": [
+      "3-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        2,
+        5,
+        7,
+        9,
+        13,
+        25
+      ],
+      "target": 313
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "*",
+          "right": 4
+        },
+        {
+          "left": 2,
+          "op": "+",
+          "right": 1
+        },
+        {
+          "left": 6,
+          "op": "-",
+          "right": 7
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Exact Split",
+    "authorNote": "An exact division unlocks the factor you need.",
+    "tags": [
+      "division",
+      "4-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        6,
+        8,
+        11,
+        16,
+        25
+      ],
+      "target": 319
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 4,
+          "op": "/",
+          "right": 2
+        },
+        {
+          "left": 3,
+          "op": "+",
+          "right": 6
+        },
+        {
+          "left": 5,
+          "op": "*",
+          "right": 7
+        },
+        {
+          "left": 8,
+          "op": "-",
+          "right": 1
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Five-Step Forge",
+    "authorNote": "Uses all six starting tiles in two converging branches.",
+    "tags": [
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        3,
+        4,
+        7,
+        11,
+        19,
+        25
+      ],
+      "target": 455
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "-",
+          "right": 1
+        },
+        {
+          "left": 6,
+          "op": "*",
+          "right": 4
+        },
+        {
+          "left": 3,
+          "op": "-",
+          "right": 0
+        },
+        {
+          "left": 8,
+          "op": "*",
+          "right": 2
+        },
+        {
+          "left": 7,
+          "op": "+",
+          "right": 9
+        }
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Quotient Climb",
+    "authorNote": "Combine first so division stays exact, then scale up.",
+    "tags": [
+      "division",
+      "5-steps"
+    ],
+    "puzzleData": {
+      "numbers": [
+        4,
+        6,
+        9,
+        14,
+        23,
+        50
+      ],
+      "target": 497
+    },
+    "solutionData": {
+      "steps": [
+        {
+          "left": 5,
+          "op": "+",
+          "right": 3
+        },
+        {
+          "left": 6,
+          "op": "/",
+          "right": 0
+        },
+        {
+          "left": 7,
+          "op": "+",
+          "right": 1
+        },
+        {
+          "left": 8,
+          "op": "*",
+          "right": 4
+        },
+        {
+          "left": 9,
+          "op": "-",
+          "right": 2
+        }
+      ]
+    }
+  }
+]

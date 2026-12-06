@@ -1,9 +1,8 @@
-/target
-/bin
-/.bin
-/web/node_modules
-/web/build
+/node_modules
+/build
+.DS_Store
 .env
 .env.*
-!.env.example
-.DS_Store
+/target
+/web/node_modules
+/web/build

@@ -383,8 +383,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("icon", help="Path to a square PNG icon (>= 512x512)")
     parser.add_argument(
         "--out-dir",
-        default="web/public",
-        help="Directory to write icon-512.png and icon-192.png (default: web/public)",
+        default="public",
+        help="Directory to write icon-512.png and icon-192.png (default: public)",
     )
     parser.add_argument(
         "--reject-sha256",
