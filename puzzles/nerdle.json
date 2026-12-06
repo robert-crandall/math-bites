@@ -90,5 +90,306 @@
     "solutionData": {
       "equation": "56/7+1=9"
     }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Teen Sum",
+    "authorNote": "Two single digits adding into the teens.",
+    "tags": [
+      "addition"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "6+7=13"
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Step Down",
+    "authorNote": "Two-digit minus single-digit subtraction.",
+    "tags": [
+      "subtraction"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "15-8=7"
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Square Deal",
+    "authorNote": "A classic square product in 6 slots.",
+    "tags": [
+      "multiplication"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "8*8=64"
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Clean Cut",
+    "authorNote": "Two-digit divided cleanly down to one digit.",
+    "tags": [
+      "division"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "45/9=5"
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Lucky Seven",
+    "authorNote": "Multiply into the fifties.",
+    "tags": [
+      "multiplication"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "9*6=54"
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Drop Nine",
+    "authorNote": "Subtract across the ten boundary.",
+    "tags": [
+      "subtraction"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "14-9=5"
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Exact Eight",
+    "authorNote": "Exact division leaving a single digit.",
+    "tags": [
+      "division"
+    ],
+    "puzzleData": {
+      "length": 6,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "72/9=8"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Carry Nine",
+    "authorNote": "Two-digit plus single-digit crossing forty.",
+    "tags": [
+      "addition"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "38+9=47"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Borrow Back",
+    "authorNote": "Two-digit minus two-digit leaving one digit.",
+    "tags": [
+      "subtraction"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "41-35=6"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Dozen Times",
+    "authorNote": "Two-digit multiplication under 100.",
+    "tags": [
+      "multiplication"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "16*4=64"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Zero Anchor",
+    "authorNote": "Watch for the trailing zero on the product.",
+    "tags": [
+      "multiplication"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "15*6=90"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Quarter Split",
+    "authorNote": "Exact division with a teen quotient.",
+    "tags": [
+      "division"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "96/6=16"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Two-Op Mini",
+    "authorNote": "Two operators packed into 7 slots.",
+    "tags": [
+      "precedence"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "3*4-5=7"
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Gap Jump",
+    "authorNote": "Two-digit subtraction leaving a 2-digit gap.",
+    "tags": [
+      "subtraction"
+    ],
+    "puzzleData": {
+      "length": 7,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "63-8=55"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Subtract Product",
+    "authorNote": "Multiplication binds before subtraction.",
+    "tags": [
+      "precedence"
+    ],
+    "puzzleData": {
+      "length": 8,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "30-4*7=2"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Quotient Shift",
+    "authorNote": "Divide before subtracting in 8 slots.",
+    "tags": [
+      "precedence",
+      "division"
+    ],
+    "puzzleData": {
+      "length": 8,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "63/9-5=2"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Triple Digits",
+    "authorNote": "Two-digit times single-digit into the hundreds.",
+    "tags": [
+      "multiplication"
+    ],
+    "puzzleData": {
+      "length": 8,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "18*7=126"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Double Sum",
+    "authorNote": "Two-digit addition hitting a crisp sum.",
+    "tags": [
+      "addition"
+    ],
+    "puzzleData": {
+      "length": 8,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "37+58=95"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Hundred Split",
+    "authorNote": "Three-digit dividend with a clean quotient.",
+    "tags": [
+      "division"
+    ],
+    "puzzleData": {
+      "length": 8,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "108/9=12"
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Product Plus",
+    "authorNote": "Multiply first, then add a single digit.",
+    "tags": [
+      "precedence"
+    ],
+    "puzzleData": {
+      "length": 8,
+      "maxGuesses": 6
+    },
+    "solutionData": {
+      "equation": "5*8+7=47"
+    }
   }
 ]

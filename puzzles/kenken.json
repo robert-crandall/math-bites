@@ -942,5 +942,3268 @@
         ]
       ]
     }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Three-Cage Sprint",
+    "authorNote": "Friendly 3x3 arithmetic grid.",
+    "tags": [
+      "3x3"
+    ],
+    "puzzleData": {
+      "size": 3,
+      "cages": [
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "/",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "=",
+          "cells": [
+            [
+              2,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          2,
+          1,
+          3
+        ],
+        [
+          3,
+          2,
+          1
+        ],
+        [
+          1,
+          3,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Mini Ratios",
+    "authorNote": "Quick 3x3 mixing division and subtraction.",
+    "tags": [
+      "3x3"
+    ],
+    "puzzleData": {
+      "size": 3,
+      "cages": [
+        {
+          "target": 3,
+          "op": "=",
+          "cells": [
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          3,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Corner Sum",
+    "authorNote": "Crisp 3x3 with a single fixed anchor.",
+    "tags": [
+      "3x3"
+    ],
+    "puzzleData": {
+      "size": 3,
+      "cages": [
+        {
+          "target": 4,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "=",
+          "cells": [
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          1,
+          3,
+          2
+        ],
+        [
+          3,
+          2,
+          1
+        ],
+        [
+          2,
+          1,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Trio Product",
+    "authorNote": "Spot the multiplication cage first.",
+    "tags": [
+      "3x3"
+    ],
+    "puzzleData": {
+      "size": 3,
+      "cages": [
+        {
+          "target": 1,
+          "op": "=",
+          "cells": [
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "/",
+          "cells": [
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          1,
+          3,
+          2
+        ],
+        [
+          3,
+          2,
+          1
+        ],
+        [
+          2,
+          1,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Pocket Cages",
+    "authorNote": "Bite-sized 3x3 Calcudoku.",
+    "tags": [
+      "3x3"
+    ],
+    "puzzleData": {
+      "size": 3,
+      "cages": [
+        {
+          "target": 3,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "=",
+          "cells": [
+            [
+              2,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          2,
+          3,
+          1
+        ],
+        [
+          3,
+          1,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "Clean Trio",
+    "authorNote": "Simple 3x3 with tidy cages.",
+    "tags": [
+      "3x3"
+    ],
+    "puzzleData": {
+      "size": 3,
+      "cages": [
+        {
+          "target": 3,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "=",
+          "cells": [
+            [
+              2,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          3,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "easy",
+    "title": "First Latin",
+    "authorNote": "Warmup 3x3 with zero guesswork.",
+    "tags": [
+      "3x3"
+    ],
+    "puzzleData": {
+      "size": 3,
+      "cages": [
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "/",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "=",
+          "cells": [
+            [
+              2,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          3,
+          1,
+          2
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Four-Square Mix",
+    "authorNote": "Balanced 4x4 with all four operations.",
+    "tags": [
+      "4x4"
+    ],
+    "puzzleData": {
+      "size": 4,
+      "cages": [
+        {
+          "target": 4,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "=",
+          "cells": [
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "+",
+          "cells": [
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "=",
+          "cells": [
+            [
+              3,
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          4,
+          1,
+          3,
+          2
+        ],
+        [
+          1,
+          2,
+          4,
+          3
+        ],
+        [
+          3,
+          4,
+          2,
+          1
+        ],
+        [
+          2,
+          3,
+          1,
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Cage Ladder",
+    "authorNote": "4x4 where one fixed tile unlocks the board.",
+    "tags": [
+      "4x4"
+    ],
+    "puzzleData": {
+      "size": 4,
+      "cages": [
+        {
+          "target": 2,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 7,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 11,
+          "op": "+",
+          "cells": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "=",
+          "cells": [
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          2,
+          1,
+          3,
+          4
+        ],
+        [
+          3,
+          2,
+          4,
+          1
+        ],
+        [
+          4,
+          3,
+          1,
+          2
+        ],
+        [
+          1,
+          4,
+          2,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Factor Cages",
+    "authorNote": "Use products to pin down 4x4 rows.",
+    "tags": [
+      "4x4"
+    ],
+    "puzzleData": {
+      "size": 4,
+      "cages": [
+        {
+          "target": 2,
+          "op": "=",
+          "cells": [
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 36,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 12,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 12,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "=",
+          "cells": [
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "*",
+          "cells": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          2,
+          3,
+          4,
+          1
+        ],
+        [
+          4,
+          1,
+          3,
+          2
+        ],
+        [
+          3,
+          2,
+          1,
+          4
+        ],
+        [
+          1,
+          4,
+          2,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Subtract Web",
+    "authorNote": "4x4 packed with difference clues.",
+    "tags": [
+      "4x4"
+    ],
+    "puzzleData": {
+      "size": 4,
+      "cages": [
+        {
+          "target": 2,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "=",
+          "cells": [
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "-",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 12,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 36,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "*",
+          "cells": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          3,
+          1,
+          4,
+          2
+        ],
+        [
+          4,
+          3,
+          2,
+          1
+        ],
+        [
+          2,
+          4,
+          1,
+          3
+        ],
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Divide & Conquer Four",
+    "authorNote": "Division pairs narrow candidates fast.",
+    "tags": [
+      "4x4"
+    ],
+    "puzzleData": {
+      "size": 4,
+      "cages": [
+        {
+          "target": 7,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "=",
+          "cells": [
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "*",
+          "cells": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "=",
+          "cells": [
+            [
+              3,
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          3,
+          1,
+          2,
+          4
+        ],
+        [
+          4,
+          3,
+          1,
+          2
+        ],
+        [
+          1,
+          2,
+          4,
+          3
+        ],
+        [
+          2,
+          4,
+          3,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "L-Cage Logic",
+    "authorNote": "Three-cell L cages anchor this 4x4.",
+    "tags": [
+      "4x4"
+    ],
+    "puzzleData": {
+      "size": 4,
+      "cages": [
+        {
+          "target": 24,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "*",
+          "cells": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          3,
+          2,
+          1,
+          4
+        ],
+        [
+          4,
+          3,
+          2,
+          1
+        ],
+        [
+          2,
+          1,
+          4,
+          3
+        ],
+        [
+          1,
+          4,
+          3,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "medium",
+    "title": "Tight Four",
+    "authorNote": "Crisp 4x4 with a single freebie.",
+    "tags": [
+      "4x4"
+    ],
+    "puzzleData": {
+      "size": 4,
+      "cages": [
+        {
+          "target": 4,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "=",
+          "cells": [
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "/",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 9,
+          "op": "+",
+          "cells": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              3,
+              2
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          1,
+          2
+        ],
+        [
+          2,
+          1,
+          4,
+          3
+        ],
+        [
+          3,
+          4,
+          2,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Five-Grid Climb",
+    "authorNote": "5x5 Latin square with rich arithmetic cages.",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "size": 5,
+      "cages": [
+        {
+          "target": 2,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 12,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "-",
+          "cells": [
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "=",
+          "cells": [
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "+",
+          "cells": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "-",
+          "cells": [
+            [
+              4,
+              0
+            ],
+            [
+              4,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 9,
+          "op": "+",
+          "cells": [
+            [
+              4,
+              2
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              4
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          1,
+          2,
+          4,
+          3,
+          5
+        ],
+        [
+          4,
+          3,
+          1,
+          5,
+          2
+        ],
+        [
+          3,
+          5,
+          2,
+          4,
+          1
+        ],
+        [
+          5,
+          1,
+          3,
+          2,
+          4
+        ],
+        [
+          2,
+          4,
+          5,
+          1,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Single Anchor Five",
+    "authorNote": "Only one fixed cell on this 5x5.",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "size": 5,
+      "cages": [
+        {
+          "target": 30,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "=",
+          "cells": [
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              0,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 20,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 7,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "/",
+          "cells": [
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 7,
+          "op": "+",
+          "cells": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ],
+            [
+              4,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 10,
+          "op": "+",
+          "cells": [
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              4,
+              0
+            ],
+            [
+              4,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          5,
+          3,
+          2,
+          4,
+          1
+        ],
+        [
+          2,
+          4,
+          5,
+          1,
+          3
+        ],
+        [
+          3,
+          5,
+          1,
+          2,
+          4
+        ],
+        [
+          4,
+          1,
+          3,
+          5,
+          2
+        ],
+        [
+          1,
+          2,
+          4,
+          3,
+          5
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Product Labyrinth",
+    "authorNote": "Factorize big multiplication cages first.",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "size": 5,
+      "cages": [
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 9,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              3
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 60,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 9,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 15,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "+",
+          "cells": [
+            [
+              3,
+              4
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 20,
+          "op": "*",
+          "cells": [
+            [
+              4,
+              0
+            ],
+            [
+              4,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "=",
+          "cells": [
+            [
+              4,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          1,
+          2,
+          5,
+          4,
+          3
+        ],
+        [
+          2,
+          1,
+          3,
+          5,
+          4
+        ],
+        [
+          3,
+          4,
+          2,
+          1,
+          5
+        ],
+        [
+          5,
+          3,
+          4,
+          2,
+          1
+        ],
+        [
+          4,
+          5,
+          1,
+          3,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Clean Quotient Five",
+    "authorNote": "5x5 combining ratios and L-shaped sums.",
+    "tags": [
+      "5x5"
+    ],
+    "puzzleData": {
+      "size": 5,
+      "cages": [
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              1,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 10,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              4,
+              0
+            ],
+            [
+              4,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "/",
+          "cells": [
+            [
+              4,
+              2
+            ],
+            [
+              4,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "=",
+          "cells": [
+            [
+              4,
+              4
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          5,
+          2,
+          4,
+          3,
+          1
+        ],
+        [
+          3,
+          5,
+          2,
+          1,
+          4
+        ],
+        [
+          1,
+          3,
+          5,
+          4,
+          2
+        ],
+        [
+          4,
+          1,
+          3,
+          2,
+          5
+        ],
+        [
+          2,
+          4,
+          1,
+          5,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Six-Square Summit",
+    "authorNote": "Full 6x6 Calcudoku with crisp unique logic.",
+    "tags": [
+      "6x6"
+    ],
+    "puzzleData": {
+      "size": 6,
+      "cages": [
+        {
+          "target": 72,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 15,
+          "op": "*",
+          "cells": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              1,
+              5
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "=",
+          "cells": [
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "=",
+          "cells": [
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "/",
+          "cells": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 12,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 15,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 12,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              5
+            ],
+            [
+              3,
+              5
+            ]
+          ]
+        },
+        {
+          "target": 7,
+          "op": "+",
+          "cells": [
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              3,
+              1
+            ],
+            [
+              4,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              3
+            ],
+            [
+              4,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              4,
+              2
+            ],
+            [
+              5,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 12,
+          "op": "*",
+          "cells": [
+            [
+              4,
+              5
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "/",
+          "cells": [
+            [
+              5,
+              0
+            ],
+            [
+              5,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 30,
+          "op": "*",
+          "cells": [
+            [
+              5,
+              3
+            ],
+            [
+              5,
+              4
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          6,
+          4,
+          1,
+          2,
+          3,
+          5
+        ],
+        [
+          3,
+          6,
+          4,
+          5,
+          2,
+          1
+        ],
+        [
+          4,
+          5,
+          3,
+          1,
+          6,
+          2
+        ],
+        [
+          2,
+          1,
+          5,
+          3,
+          4,
+          6
+        ],
+        [
+          5,
+          2,
+          6,
+          4,
+          1,
+          3
+        ],
+        [
+          1,
+          3,
+          2,
+          6,
+          5,
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "difficulty": "hard",
+    "title": "Grand Cage Grid",
+    "authorNote": "6x6 challenge built for pencil notes.",
+    "tags": [
+      "6x6"
+    ],
+    "puzzleData": {
+      "size": 6,
+      "cages": [
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "+",
+          "cells": [
+            [
+              0,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "/",
+          "cells": [
+            [
+              0,
+              4
+            ],
+            [
+              0,
+              5
+            ]
+          ]
+        },
+        {
+          "target": 180,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "target": 5,
+          "op": "+",
+          "cells": [
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "*",
+          "cells": [
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              5
+            ]
+          ]
+        },
+        {
+          "target": 3,
+          "op": "=",
+          "cells": [
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "-",
+          "cells": [
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 10,
+          "op": "*",
+          "cells": [
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 6,
+          "op": "/",
+          "cells": [
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              3,
+              3
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 9,
+          "op": "+",
+          "cells": [
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              5
+            ]
+          ]
+        },
+        {
+          "target": 8,
+          "op": "+",
+          "cells": [
+            [
+              4,
+              1
+            ],
+            [
+              4,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 2,
+          "op": "*",
+          "cells": [
+            [
+              4,
+              3
+            ],
+            [
+              5,
+              3
+            ],
+            [
+              4,
+              4
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              5,
+              0
+            ],
+            [
+              5,
+              1
+            ]
+          ]
+        },
+        {
+          "target": 4,
+          "op": "=",
+          "cells": [
+            [
+              5,
+              2
+            ]
+          ]
+        },
+        {
+          "target": 1,
+          "op": "-",
+          "cells": [
+            [
+              5,
+              4
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        }
+      ]
+    },
+    "solutionData": {
+      "grid": [
+        [
+          5,
+          2,
+          1,
+          4,
+          6,
+          3
+        ],
+        [
+          4,
+          1,
+          6,
+          5,
+          3,
+          2
+        ],
+        [
+          3,
+          4,
+          5,
+          6,
+          2,
+          1
+        ],
+        [
+          1,
+          6,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          6,
+          5,
+          3,
+          2,
+          1,
+          4
+        ],
+        [
+          2,
+          3,
+          4,
+          1,
+          5,
+          6
+        ]
+      ]
+    }
   }
 ]
