@@ -594,8 +594,10 @@ fn build_session_response(
 }
 
 /// Strictly read-only fetch of the next open active puzzle (does not create a progress row).
-/// Prefers unseen puzzles first, falling back to `in_progress` puzzles only when no unseen
-/// puzzles remain for the filter so started puzzles are never orphaned.
+/// Prefers unseen puzzles first (falling back to `in_progress` only when no unseen puzzles
+/// remain for the filter), prefers `medium -> hard -> easy` when no difficulty filter is set,
+/// prefers a different game than `exclude_id` when drawing across games, and picks randomly
+/// within the resulting priority bucket.
 pub async fn get_next_puzzle(
     pool: &PgPool,
     user_id: Uuid,
@@ -637,7 +639,11 @@ pub async fn get_next_puzzle(
                     END
                 ELSE 1
             END ASC,
-            md5(p.id::TEXT || $1::TEXT) ASC
+            CASE
+                WHEN p.game_type = (SELECT game_type FROM puzzles WHERE id = $4::UUID) THEN 1
+                ELSE 0
+            END ASC,
+            random()
         LIMIT 1
         "#,
     )

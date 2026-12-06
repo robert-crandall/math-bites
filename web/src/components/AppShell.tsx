@@ -156,17 +156,6 @@ function AppShellContent(props: { user: User }) {
         openSession(data);
         return;
       }
-      // If a specific game ran out after a win, seamlessly offer any other ready puzzle.
-      if (gameType && excludeId) {
-        const fallback = await api.GET("/api/puzzles/next", {
-          params: { query: { ...(diff ? { difficulty: diff } : {}), excludeId } },
-        });
-        if (fallback.data) {
-          openSession(fallback.data);
-          toast.showToast("Queue done - switched to another puzzle");
-          return;
-        }
-      }
       const msg = extractApiError(error, "No more unsolved puzzles match that filter");
       toast.showToast(msg);
       if (view() === "play") {
@@ -386,7 +375,7 @@ function AppShellContent(props: { user: User }) {
           onUpdateSession={setActiveSession}
           onUnsavedChange={setUnsavedDraft}
           onTrackSave={trackSave}
-          onPlayNext={(gt, excludeId) => void launchNext(gt, excludeId)}
+          onPlayNext={(excludeId) => void launchNext(undefined, excludeId)}
           onBack={returnHome}
         />
       )}

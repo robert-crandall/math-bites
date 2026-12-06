@@ -9,7 +9,6 @@ import type {
   EquationSearchPuzzle,
   EquationSearchSolution,
   EquationSearchState,
-  GameType,
   KenKenPuzzle,
   KenKenState,
   Make1Puzzle,
@@ -55,7 +54,7 @@ export function GamePlayView(props: {
   onUpdateSession: (next: PlaySessionResponse) => void;
   onUnsavedChange?: (puzzleId: string, draft: UnsavedDraft | null, ifMatches?: UnsavedDraft) => void;
   onTrackSave?: (promise: Promise<unknown>) => void;
-  onPlayNext: (gameType: GameType, excludeId: string) => void;
+  onPlayNext: (excludeId: string) => void;
   onBack: () => void;
 }) {
   const toast = useToast();
@@ -702,9 +701,7 @@ export function GamePlayView(props: {
                 type="button"
                 disabled={props.loadingNext}
                 class="btn btn-primary flex-1 font-bold touch-manipulation"
-                onClick={() =>
-                  props.onPlayNext(props.session.puzzle.gameType, props.session.puzzle.id)
-                }
+                onClick={() => props.onPlayNext(props.session.puzzle.id)}
               >
                 <Show when={!props.loadingNext} fallback={<span class="loading loading-spinner loading-xs" />}>
                   Next Puzzle →

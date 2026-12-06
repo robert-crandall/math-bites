@@ -2390,3 +2390,183 @@ async fn digits_and_make_1_gameplay_and_alternate_solutions() {
 
     tdb.teardown().await;
 }
+
+#[tokio::test]
+async fn next_puzzle_random_selection_and_cross_game_preference() {
+    use std::collections::HashSet;
+
+    let Some(tdb) = TestDb::setup().await else {
+        return;
+    };
+
+    let base_url = spawn_in_process_server(tdb.pool.clone()).await;
+    let client = reqwest::Client::builder()
+        .cookie_store(true)
+        .build()
+        .unwrap();
+
+    let reg = client
+        .post(format!("{base_url}/api/auth/register"))
+        .json(&json!({
+            "email": "random-player@example.com",
+            "password": "math-bites-random-pass",
+            "name": "Random Player"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(reg.status(), StatusCode::CREATED);
+    let user_id: Uuid = sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
+        .bind("random-player@example.com")
+        .fetch_one(&tdb.pool)
+        .await
+        .unwrap();
+
+    // 1. Repeated read-only calls without gameType draw randomly across puzzles and games.
+    let mut seen_ids = HashSet::new();
+    let mut seen_games = HashSet::new();
+    for _ in 0..20 {
+        let resp: Value = client
+            .get(format!("{base_url}/api/puzzles/next"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(resp["solution"].is_null());
+        assert_eq!(resp["progress"]["hasStarted"], false);
+        seen_ids.insert(resp["puzzle"]["id"].as_str().unwrap().to_string());
+        seen_games.insert(resp["puzzle"]["gameType"].as_str().unwrap().to_string());
+    }
+    assert!(
+        seen_ids.len() >= 2,
+        "expected random selection across multiple puzzles, got only {seen_ids:?}"
+    );
+    assert!(
+        seen_games.len() >= 2,
+        "expected random selection across multiple game types, got only {seen_games:?}"
+    );
+    let progress_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM puzzle_progress")
+        .fetch_one(&tdb.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        progress_rows, 0,
+        "GET /api/puzzles/next must remain read-only"
+    );
+
+    // 2. Soft different-game tie-breaker: with excludeId pointing to a nerdle puzzle, prefer
+    //    another game in the same bucket, and fall back to the remaining nerdle when alone.
+    let nerdle_ids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM puzzles WHERE game_type = 'nerdle' AND difficulty = 'medium' ORDER BY id",
+    )
+    .fetch_all(&tdb.pool)
+    .await
+    .unwrap();
+    assert!(nerdle_ids.len() >= 2);
+    let nerdle_excluded = nerdle_ids[0];
+    let nerdle_remaining = nerdle_ids[1];
+
+    let sudoku_remaining: Uuid = sqlx::query_scalar(
+        "SELECT id FROM puzzles WHERE game_type = 'mini_sudoku' AND difficulty = 'medium' ORDER BY id LIMIT 1",
+    )
+    .fetch_one(&tdb.pool)
+    .await
+    .unwrap();
+
+    // Mark every medium puzzle solved except nerdle_remaining and sudoku_remaining.
+    sqlx::query(
+        r#"
+        INSERT INTO puzzle_progress (user_id, puzzle_id, status, state_data, solved_on, completed_at)
+        SELECT $1, id, 'solved', '{}'::jsonb, CURRENT_DATE, now()
+        FROM puzzles
+        WHERE difficulty = 'medium' AND id NOT IN ($2, $3)
+        "#,
+    )
+    .bind(user_id)
+    .bind(nerdle_remaining)
+    .bind(sudoku_remaining)
+    .execute(&tdb.pool)
+    .await
+    .unwrap();
+
+    for _ in 0..5 {
+        let next: Value = client
+            .get(format!(
+                "{base_url}/api/puzzles/next?difficulty=medium&excludeId={nerdle_excluded}"
+            ))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(
+            next["puzzle"]["id"].as_str(),
+            Some(sudoku_remaining.to_string().as_str()),
+            "expected cross-game next to prefer a different game type over another nerdle"
+        );
+    }
+
+    // Once sudoku_remaining is solved, nerdle_remaining is still returned (no premature 404).
+    sqlx::query(
+        "INSERT INTO puzzle_progress (user_id, puzzle_id, status, state_data, solved_on, completed_at)
+         VALUES ($1, $2, 'solved', '{}'::jsonb, CURRENT_DATE, now())",
+    )
+    .bind(user_id)
+    .bind(sudoku_remaining)
+    .execute(&tdb.pool)
+    .await
+    .unwrap();
+
+    let fallback_same_game: Value = client
+        .get(format!(
+            "{base_url}/api/puzzles/next?difficulty=medium&excludeId={nerdle_excluded}"
+        ))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        fallback_same_game["puzzle"]["id"].as_str(),
+        Some(nerdle_remaining.to_string().as_str())
+    );
+
+    // 3. Unseen-before-in_progress priority still holds under random().
+    sqlx::query(
+        "INSERT INTO puzzle_progress (user_id, puzzle_id, status, state_data)
+         VALUES ($1, $2, 'in_progress', '{\"guesses\":[],\"revealedHints\":{}}'::jsonb)",
+    )
+    .bind(user_id)
+    .bind(nerdle_remaining)
+    .execute(&tdb.pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM puzzle_progress WHERE user_id = $1 AND puzzle_id = $2")
+        .bind(user_id)
+        .bind(sudoku_remaining)
+        .execute(&tdb.pool)
+        .await
+        .unwrap();
+
+    for _ in 0..5 {
+        let next: Value = client
+            .get(format!("{base_url}/api/puzzles/next?difficulty=medium"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(
+            next["puzzle"]["id"].as_str(),
+            Some(sudoku_remaining.to_string().as_str()),
+            "unseen puzzle must still beat in_progress puzzle"
+        );
+    }
+
+    tdb.teardown().await;
+}
