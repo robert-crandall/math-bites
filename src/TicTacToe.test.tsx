@@ -292,6 +292,8 @@ describe("Math Tic-Tac-Toe UI", () => {
 
     expect(guaranteedRadio().getAttribute("aria-checked")).toBe("true");
     expect(randomRadio().getAttribute("aria-checked")).toBe("false");
+    expect(guaranteedRadio().tabIndex).toBe(0);
+    expect(randomRadio().tabIndex).toBe(-1);
 
     // Typing and clearing a token on Turn 1 does NOT hide the mode switcher (prevents layout jump).
     tapButtonByAria(host, "Number 9");
@@ -299,10 +301,29 @@ describe("Math Tic-Tac-Toe UI", () => {
     tapButtonByAria(host, "Clear expression");
     expect(modeGroup()).not.toBeNull();
 
-    // Switching to Match not guaranteed re-deals immediately in random mode.
-    randomRadio().click();
+    // Modified arrow keys (e.g. Alt+ArrowRight / Cmd+ArrowLeft) must not hijack browser navigation.
+    guaranteedRadio().focus();
+    guaranteedRadio().dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
     flush();
+    expect(guaranteedRadio().getAttribute("aria-checked")).toBe("true");
+
+    // ArrowRight moves focus, updates roving tabindex, and switches to Match not guaranteed.
+    guaranteedRadio().focus();
+    guaranteedRadio().dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+    );
+    flush();
+    expect(document.activeElement).toBe(randomRadio());
     expect(randomRadio().getAttribute("aria-checked")).toBe("true");
+    expect(randomRadio().tabIndex).toBe(0);
+    expect(guaranteedRadio().tabIndex).toBe(-1);
     expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
     expect(host.querySelectorAll('button[aria-label="Number 1"]')).toHaveLength(4);
 
@@ -537,22 +558,33 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(host.textContent).toContain("Synced latest progress from another tab");
     expect(host.textContent).not.toContain("Could not undo last action.");
 
-    // Pass again to arm Undo and open New Game picker, then another tab removes v2 storage while a stale v1 key exists.
+    // Pass again to arm Undo and open New Game picker; a legacy v1 tab edit must NOT cancel UI state.
     tapButtonByText(host, "Pass Turn");
     expect(host.textContent).toContain("Player X passed");
     tapButtonByText(host, "New Game");
     expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
-    window.localStorage.setItem(
-      LEGACY_TIC_TAC_TOE_STORAGE_KEY,
-      JSON.stringify({
-        v: 1,
-        board: ["O", null, null, null, null, null, null, null, null],
-        currentPlayer: "X",
-        numbers: [1, 2, 3, 4],
-        tokens: [],
-        lastMove: "Legacy",
+    const legacyPayload = JSON.stringify({
+      v: 1,
+      board: ["O", null, null, null, null, null, null, null, null],
+      currentPlayer: "X",
+      numbers: [1, 2, 3, 4],
+      tokens: [],
+      lastMove: "Legacy",
+    });
+    window.localStorage.setItem(LEGACY_TIC_TAC_TOE_STORAGE_KEY, legacyPayload);
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: LEGACY_TIC_TAC_TOE_STORAGE_KEY,
+        newValue: legacyPayload,
       }),
     );
+    flush();
+    expect(host.textContent).toContain("Player X passed");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Square 1, claimed by X"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Square 2, claimed by O"]')).not.toBeNull();
+
+    // Another tab removing v2 storage while that stale v1 key exists clears match + Undo without resurrecting v1.
     window.localStorage.removeItem(TIC_TAC_TOE_STORAGE_KEY);
     window.dispatchEvent(
       new StorageEvent("storage", {

@@ -143,6 +143,9 @@ export function TicTacToeView(props: {
       ) {
         return;
       }
+      if (e.key === LEGACY_TIC_TAC_TOE_STORAGE_KEY && typeof persistedRaw === "string") {
+        return;
+      }
       if (!props.storage) clearMemoryTicTacToeFallback();
       const synced = loadTicTacToeSnapshot(props.storage, {
         allowLegacyFallback: e.key !== TIC_TAC_TOE_STORAGE_KEY,
@@ -235,22 +238,44 @@ export function TicTacToeView(props: {
     setFeedback(res.feedback);
   }
 
-  function startNewGame(mode: TicTacToeMode) {
+  function startNewGame(mode: TicTacToeMode): boolean {
     setShowNewGamePicker(false);
     const prev = state();
     const hadProgress = hasTicTacToeProgress(prev);
     const fresh = createNewTicTacToeGame(props.rng, mode);
-    if (!commitState(fresh)) return;
+    if (!commitState(fresh)) return false;
     setFeedback(null);
 
     if (hadProgress) {
       showStateUndoToast("Started a new game", prev);
     }
+    return true;
   }
 
-  function handleSelectFreshMode(mode: TicTacToeMode) {
-    if (mode === state().mode) return;
-    startNewGame(mode);
+  function handleSelectFreshMode(mode: TicTacToeMode): boolean {
+    if (mode === state().mode) return true;
+    return startNewGame(mode);
+  }
+
+  function handleModeRadioKeyDown(
+    e: KeyboardEvent & { currentTarget: HTMLButtonElement },
+    idx: number,
+  ) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const step =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? 1
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (!step) return;
+    e.preventDefault();
+    const nextIdx = (idx + step + MODE_OPTIONS.length) % MODE_OPTIONS.length;
+    const nextBtn =
+      e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIdx];
+    if (handleSelectFreshMode(MODE_OPTIONS[nextIdx].value) && nextBtn?.isConnected) {
+      nextBtn.focus();
+    }
   }
 
   return (
@@ -361,6 +386,7 @@ export function TicTacToeView(props: {
                     type="button"
                     role="radio"
                     aria-checked={active() ? "true" : "false"}
+                    tabindex={active() ? 0 : -1}
                     class={[
                       "btn btn-sm border-0 min-h-11 sm:min-h-9 px-2 text-xs touch-manipulation",
                       active()
@@ -368,6 +394,7 @@ export function TicTacToeView(props: {
                         : "bg-transparent text-muted hover:text-base-content",
                     ]}
                     onClick={() => handleSelectFreshMode(opt.value)}
+                    onKeyDown={(e) => handleModeRadioKeyDown(e, MODE_OPTIONS.indexOf(opt))}
                   >
                     {opt.label}
                   </button>
