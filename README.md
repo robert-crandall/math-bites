@@ -8,7 +8,7 @@ It runs as a pure TypeScript static web app (Solid `2.0` + Tailwind `4` + DaisyU
 
 ## The Games
 
-There are 8 solo puzzle games plus 2-player Pass & Play games (Math Tic-Tac-Toe, Sum Sliders, Math Connect Four, and Math Bump) right now. Puzzles live as checked-in per-game JSON files under [`puzzles/`](puzzles/) (**208 curated puzzles**, 26 per game across easy, medium, and hard) and are designed to scale to thousands per game via per-game lazy-loaded Vite chunks.
+There are 8 solo puzzle games plus 2-player Pass & Play games (Math Tic-Tac-Toe, Sum Sliders, Math Connect Four, Math Bump, and Make 15) right now. Puzzles live as checked-in per-game JSON files under [`puzzles/`](puzzles/) (**208 curated puzzles**, 26 per game across easy, medium, and hard) and are designed to scale to thousands per game via per-game lazy-loaded Vite chunks.
 
 <table>
   <tr>
@@ -67,6 +67,7 @@ There are 8 solo puzzle games plus 2-player Pass & Play games (Math Tic-Tac-Toe,
 - **Sum Sliders (2-Player Pass & Play)** - Kid-friendly slider game with a grid of target sums or products and two pins on a shared number track: pick a pin and slide it to a new number to claim `Pin A + Pin B` (or `Pin A × Pin B` in Multiply, including doubles), with three 1-tap presets (**Junior**: 3×3 sums on `1-5`, 3 in a row; **Classic**: 4×4 sums on `1-9`, 4 in a row; **Multiply**: 4×4 products on `1-6`, 4 in a row), Undo across turns and New Game, and automatic local persistence.
 - **Math Connect Four (2-Player Pass & Play)** - Classic 7-column Connect Four (`1-7`) for younger kids: combine 3 random numbers (`1-6`) to pick which column your disc drops into, with three 1-tap presets (**Junior**: any 2 of 3 tiles with `+` or `−`, guaranteed match; **Classic**: all 3 tiles with `+` or `−`, guaranteed match; **Wild**: all 3 tiles with `+ − × ÷ ( )`, pure random deals), shared-hand **Pass Turn** with double-pass re-roll, Undo across turns, passes, and New Game, and automatic local persistence.
 - **Math Bump (2-Player Pass & Play)** - Dice-based bumping and locking game for younger kids: combine 2 rolled dice (`1-6`) to tap a matching square on the board to place a token, bump an opponent's single token back to their supply, or stack a second token on your own square to lock it, with three 1-tap presets (**Junior**: `+` only on `2-12`, 6 tokens, guaranteed match; **Classic**: `+` or `−` on `1-12`, 8 tokens, guaranteed match; **Wild**: `+ − ×` on `1-12`, 8 tokens, pure random rolls), shared-hand **Pass Turn** with double-pass re-roll, Undo across turns, passes, and New Game, and automatic local persistence.
+- **Make 15 (2-Player Pass & Play)** - Number Scrabble drafting game for younger kids: take turns picking one available card from the shared pool into your hand; the first player holding any 3 cards summing to 15 wins (**Make 15**, cards `1-9`) or any 4 cards summing to 34 (**Make 34**, cards `1-16`), with an optional end-of-round 3×3 / 4×4 Magic Square reveal, Undo across turns and New Game, and automatic local persistence.
 
 ## Adding & Validating Puzzles (LLM Workflow)
 

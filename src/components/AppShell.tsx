@@ -19,6 +19,11 @@ import {
   hasResumableConnectFour,
 } from "../lib/connectFour";
 import {
+  clearMemoryMake15Fallback,
+  hasResumableMake15,
+  MAKE_15_STORAGE_KEY,
+} from "../lib/make15";
+import {
   clearMemoryMathBumpFallback,
   hasResumableMathBump,
   MATH_BUMP_STORAGE_KEY,
@@ -35,6 +40,7 @@ import {
 } from "../lib/ticTacToe";
 import { ConnectFourView } from "./ConnectFourView";
 import { GamePlayView } from "./GamePlayView";
+import { Make15View } from "./Make15View";
 import { MathBumpView } from "./MathBumpView";
 import { QuickPlayHome } from "./QuickPlayHome";
 import { SumSlidersView } from "./SumSlidersView";
@@ -66,7 +72,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
   const toast = useToast();
   const catalog = getCatalogIndex();
   const [view, setView] = createSignal<
-    "home" | "play" | "tic_tac_toe" | "sum_sliders" | "connect_four" | "math_bump"
+    "home" | "play" | "tic_tac_toe" | "sum_sliders" | "connect_four" | "math_bump" | "make_15"
   >("home");
   const [overview, setOverview] = createSignal<OverviewResponse>(
     props.store.getOverview(catalog, localDateISO()),
@@ -75,6 +81,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
   const [resumableSumSliders, setResumableSumSliders] = createSignal(hasResumableSumSliders());
   const [resumableConnectFour, setResumableConnectFour] = createSignal(hasResumableConnectFour());
   const [resumableMathBump, setResumableMathBump] = createSignal(hasResumableMathBump());
+  const [resumableMake15, setResumableMake15] = createSignal(hasResumableMake15());
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [storageWarning, setStorageWarning] = createSignal(props.store.isMemoryOnly());
   const [difficulty, setDifficultyState] = createSignal<Difficulty | null>(loadSavedDifficulty());
@@ -96,6 +103,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
     setResumableSumSliders(hasResumableSumSliders());
     setResumableConnectFour(hasResumableConnectFour());
     setResumableMathBump(hasResumableMathBump());
+    setResumableMake15(hasResumableMake15());
     syncStorageWarning();
   }
 
@@ -136,6 +144,11 @@ function AppShellContent(props: { store: LocalProgressStore }) {
       if (e.key === null || e.key === MATH_BUMP_STORAGE_KEY) {
         clearMemoryMathBumpFallback();
         setResumableMathBump(hasResumableMathBump());
+        if (e.key !== null) return;
+      }
+      if (e.key === null || e.key === MAKE_15_STORAGE_KEY) {
+        clearMemoryMake15Fallback();
+        setResumableMake15(hasResumableMake15());
         if (e.key !== null) return;
       }
       if (e.key !== null && !e.key.startsWith(PROGRESS_KEY_PREFIX)) return;
@@ -268,12 +281,14 @@ function AppShellContent(props: { store: LocalProgressStore }) {
                 hasResumableSumSliders={resumableSumSliders()}
                 hasResumableConnectFour={resumableConnectFour()}
                 hasResumableMathBump={resumableMathBump()}
+                hasResumableMake15={resumableMake15()}
                 onSelectDifficulty={setDifficulty}
                 onPlayNext={(gt) => void launchNext(gt)}
                 onPlayTicTacToe={() => setView("tic_tac_toe")}
                 onPlaySumSliders={() => setView("sum_sliders")}
                 onPlayConnectFour={() => setView("connect_four")}
                 onPlayMathBump={() => setView("math_bump")}
+                onPlayMake15={() => setView("make_15")}
                 onResume={(id) => void openPuzzleById(id)}
                 onReload={() => window.location.reload()}
               />
@@ -301,6 +316,12 @@ function AppShellContent(props: { store: LocalProgressStore }) {
         </Match>
         <Match when={view() === "math_bump"}>
           <MathBumpView
+            onBack={returnHome}
+            onStorageError={() => setStorageWarning(true)}
+          />
+        </Match>
+        <Match when={view() === "make_15"}>
+          <Make15View
             onBack={returnHome}
             onStorageError={() => setStorageWarning(true)}
           />

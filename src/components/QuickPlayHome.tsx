@@ -18,12 +18,14 @@ export function QuickPlayHome(props: {
   hasResumableSumSliders: boolean;
   hasResumableConnectFour: boolean;
   hasResumableMathBump: boolean;
+  hasResumableMake15: boolean;
   onSelectDifficulty: (diff: Difficulty | null) => void;
   onPlayNext: (gameType?: GameType) => void;
   onPlayTicTacToe: () => void;
   onPlaySumSliders: () => void;
   onPlayConnectFour: () => void;
   onPlayMathBump: () => void;
+  onPlayMake15: () => void;
   onResume: (puzzleId: string) => void;
   onReload: () => void;
 }) {
@@ -318,6 +320,37 @@ export function QuickPlayHome(props: {
               <span class="font-bold text-sm leading-snug">Math Bump</span>
               <span class="text-xs text-muted leading-snug">
                 Combine 2 dice to place, bump, and lock squares
+              </span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={props.launching}
+            data-game="make_15"
+            class="card card-border bg-base-100 text-left p-3.5 flex flex-col justify-between gap-3 transition-colors touch-manipulation cursor-pointer hover:border-primary/50 hover:bg-base-100/80"
+            onClick={() => props.onPlayMake15()}
+          >
+            <div class="flex items-start justify-between gap-2">
+              <span
+                class="inline-flex size-9 items-center justify-center rounded-xl bg-primary/12 text-primary font-mono font-extrabold text-base shrink-0"
+                aria-hidden="true"
+              >
+                15
+              </span>
+              <span
+                class={[
+                  "badge badge-sm font-semibold",
+                  props.hasResumableMake15 ? "badge-soft badge-primary" : "badge-ghost",
+                ]}
+              >
+                {props.hasResumableMake15 ? "Resume" : "2 Players"}
+              </span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-bold text-sm leading-snug">Make 15</span>
+              <span class="text-xs text-muted leading-snug">
+                Draft numbers so 3 cards sum to 15 (or 4 to 34)
               </span>
             </div>
           </button>
