@@ -14,6 +14,11 @@ import {
   type LocalProgressStore,
 } from "../lib/storage";
 import {
+  clearMemoryConnectFourFallback,
+  CONNECT_FOUR_STORAGE_KEY,
+  hasResumableConnectFour,
+} from "../lib/connectFour";
+import {
   clearMemorySumSlidersFallback,
   hasResumableSumSliders,
   SUM_SLIDERS_STORAGE_KEY,
@@ -23,6 +28,7 @@ import {
   hasResumableTicTacToe,
   TIC_TAC_TOE_STORAGE_KEY,
 } from "../lib/ticTacToe";
+import { ConnectFourView } from "./ConnectFourView";
 import { GamePlayView } from "./GamePlayView";
 import { QuickPlayHome } from "./QuickPlayHome";
 import { SumSlidersView } from "./SumSlidersView";
@@ -53,12 +59,13 @@ function loadSavedDifficulty(): Difficulty | null {
 function AppShellContent(props: { store: LocalProgressStore }) {
   const toast = useToast();
   const catalog = getCatalogIndex();
-  const [view, setView] = createSignal<"home" | "play" | "tic_tac_toe" | "sum_sliders">("home");
+  const [view, setView] = createSignal<"home" | "play" | "tic_tac_toe" | "sum_sliders" | "connect_four">("home");
   const [overview, setOverview] = createSignal<OverviewResponse>(
     props.store.getOverview(catalog, localDateISO()),
   );
   const [resumableTicTacToe, setResumableTicTacToe] = createSignal(hasResumableTicTacToe());
   const [resumableSumSliders, setResumableSumSliders] = createSignal(hasResumableSumSliders());
+  const [resumableConnectFour, setResumableConnectFour] = createSignal(hasResumableConnectFour());
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [storageWarning, setStorageWarning] = createSignal(props.store.isMemoryOnly());
   const [difficulty, setDifficultyState] = createSignal<Difficulty | null>(loadSavedDifficulty());
@@ -78,6 +85,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
     setOverview(props.store.getOverview(catalog, localDateISO()));
     setResumableTicTacToe(hasResumableTicTacToe());
     setResumableSumSliders(hasResumableSumSliders());
+    setResumableConnectFour(hasResumableConnectFour());
     syncStorageWarning();
   }
 
@@ -108,6 +116,11 @@ function AppShellContent(props: { store: LocalProgressStore }) {
       if (e.key === null || e.key === SUM_SLIDERS_STORAGE_KEY) {
         clearMemorySumSlidersFallback();
         setResumableSumSliders(hasResumableSumSliders());
+        if (e.key !== null) return;
+      }
+      if (e.key === null || e.key === CONNECT_FOUR_STORAGE_KEY) {
+        clearMemoryConnectFourFallback();
+        setResumableConnectFour(hasResumableConnectFour());
         if (e.key !== null) return;
       }
       if (e.key !== null && !e.key.startsWith(PROGRESS_KEY_PREFIX)) return;
@@ -238,10 +251,12 @@ function AppShellContent(props: { store: LocalProgressStore }) {
                 launching={launching()}
                 hasResumableTicTacToe={resumableTicTacToe()}
                 hasResumableSumSliders={resumableSumSliders()}
+                hasResumableConnectFour={resumableConnectFour()}
                 onSelectDifficulty={setDifficulty}
                 onPlayNext={(gt) => void launchNext(gt)}
                 onPlayTicTacToe={() => setView("tic_tac_toe")}
                 onPlaySumSliders={() => setView("sum_sliders")}
+                onPlayConnectFour={() => setView("connect_four")}
                 onResume={(id) => void openPuzzleById(id)}
                 onReload={() => window.location.reload()}
               />
@@ -257,6 +272,12 @@ function AppShellContent(props: { store: LocalProgressStore }) {
         </Match>
         <Match when={view() === "sum_sliders"}>
           <SumSlidersView
+            onBack={returnHome}
+            onStorageError={() => setStorageWarning(true)}
+          />
+        </Match>
+        <Match when={view() === "connect_four"}>
+          <ConnectFourView
             onBack={returnHome}
             onStorageError={() => setStorageWarning(true)}
           />

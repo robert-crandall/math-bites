@@ -266,6 +266,23 @@
   --p-erc: oklch(16% 0.03 20);
 }
 
+/* Math Connect Four: Marine Slate & Crimson */
+:root:has([data-game-play="connect_four"]),
+[data-game="connect_four"] {
+  --p-b1: oklch(22% 0.016 238);
+  --p-b2: oklch(16.5% 0.014 238);
+  --p-b3: oklch(30.5% 0.022 238);
+  --p-bc: oklch(94% 0.008 238);
+  --p-primary: oklch(72% 0.16 15);
+  --p-pc: oklch(16% 0.03 15);
+  --p-success: oklch(73% 0.145 150);
+  --p-suc: oklch(16% 0.03 150);
+  --p-warning: oklch(80% 0.13 80);
+  --p-wac: oklch(18% 0.03 80);
+  --p-error: oklch(70% 0.165 20);
+  --p-erc: oklch(16% 0.03 20);
+}
+
 :root[data-theme="dark"]:has([data-game-play]) {
   --color-base-100: var(--p-b1);
   --color-base-200: var(--p-b2);
