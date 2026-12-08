@@ -8,6 +8,7 @@ import {
 } from "../puzzles/make1";
 import { hasOnlyKeys, isPlainObject } from "../puzzles/types";
 import { formatTokenSequence } from "./games";
+import { createPassAndPlayStore, type PassAndPlaySaveResult } from "./passAndPlayStorage";
 import type { StorageLike } from "./storage";
 
 export type TicTacToePlayer = "X" | "O";
@@ -571,54 +572,20 @@ export function parseTicTacToeState(raw: unknown): TicTacToeState | null {
   };
 }
 
-export type TicTacToeSaveResult =
-  | { status: "saved"; raw: string }
-  | { status: "conflict"; current: TicTacToeState | null; raw: string | null }
-  | { status: "error" };
+export type TicTacToeSaveResult = PassAndPlaySaveResult<TicTacToeState>;
 
-let memoryFallback: TicTacToeState | null = null;
-let memoryFallbackBaseRaw: string | null | undefined = undefined;
+export const ticTacToeStore = createPassAndPlayStore<TicTacToeState>({
+  storageKey: TIC_TAC_TOE_STORAGE_KEY,
+  parse: parseTicTacToeState,
+  isResumable: (state) => !getTicTacToeOutcome(state.board).isOver && hasTicTacToeProgress(state),
+});
 
-function resolveStorage(storage?: StorageLike): StorageLike | null {
-  if (storage) return storage;
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      return window.localStorage;
-    }
-  } catch {
-    // Ignore unavailable storage.
-  }
-  return null;
-}
-
-function parseRawTicTacToeState(raw: string | null): TicTacToeState | null {
-  if (raw === null) return null;
-  try {
-    return parseTicTacToeState(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export function loadTicTacToeSnapshot(storage?: StorageLike): {
-  state: TicTacToeState | null;
-  raw: string | null | undefined;
-} {
-  if (!storage && memoryFallback !== null) {
-    return { state: memoryFallback, raw: memoryFallbackBaseRaw };
-  }
-  const target = resolveStorage(storage);
-  if (!target) return { state: null, raw: undefined };
-  try {
-    const raw = target.getItem(TIC_TAC_TOE_STORAGE_KEY);
-    return { state: parseRawTicTacToeState(raw), raw };
-  } catch {
-    return { state: null, raw: undefined };
-  }
+export function loadTicTacToeSnapshot(storage?: StorageLike) {
+  return ticTacToeStore.loadSnapshot(storage);
 }
 
 export function loadTicTacToeState(storage?: StorageLike): TicTacToeState | null {
-  return loadTicTacToeSnapshot(storage).state;
+  return ticTacToeStore.loadState(storage);
 }
 
 export function saveTicTacToeStateChecked(
@@ -626,50 +593,17 @@ export function saveTicTacToeStateChecked(
   expectedRaw: string | null | undefined,
   storage?: StorageLike,
 ): TicTacToeSaveResult {
-  const target = resolveStorage(storage);
-  if (!target) {
-    if (!storage) {
-      memoryFallback = state;
-      memoryFallbackBaseRaw = undefined;
-    }
-    return { status: "error" };
-  }
-  try {
-    if (expectedRaw !== undefined) {
-      const currentRaw = target.getItem(TIC_TAC_TOE_STORAGE_KEY);
-      if (currentRaw !== expectedRaw) {
-        if (!storage) clearMemoryTicTacToeFallback();
-        return {
-          status: "conflict",
-          current: parseRawTicTacToeState(currentRaw),
-          raw: currentRaw,
-        };
-      }
-    }
-    const raw = JSON.stringify(state);
-    target.setItem(TIC_TAC_TOE_STORAGE_KEY, raw);
-    if (!storage) clearMemoryTicTacToeFallback();
-    return { status: "saved", raw };
-  } catch {
-    if (!storage) {
-      memoryFallback = state;
-      memoryFallbackBaseRaw = expectedRaw;
-    }
-    return { status: "error" };
-  }
+  return ticTacToeStore.saveStateChecked(state, expectedRaw, storage);
 }
 
 export function saveTicTacToeState(state: TicTacToeState, storage?: StorageLike): boolean {
-  return saveTicTacToeStateChecked(state, undefined, storage).status === "saved";
+  return ticTacToeStore.saveState(state, storage);
 }
 
 export function clearMemoryTicTacToeFallback(): void {
-  memoryFallback = null;
-  memoryFallbackBaseRaw = undefined;
+  ticTacToeStore.clearMemoryFallback();
 }
 
 export function hasResumableTicTacToe(storage?: StorageLike): boolean {
-  const state = loadTicTacToeState(storage);
-  if (!state) return false;
-  return !getTicTacToeOutcome(state.board).isOver && hasTicTacToeProgress(state);
+  return ticTacToeStore.hasResumable(storage);
 }
