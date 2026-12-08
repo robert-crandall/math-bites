@@ -7,7 +7,6 @@ import { ToastProvider } from "./components/UndoToast";
 import { createProgressStore } from "./lib/storage";
 import {
   clearMemoryTicTacToeFallback,
-  LEGACY_TIC_TAC_TOE_STORAGE_KEY,
   saveTicTacToeState,
   TIC_TAC_TOE_STORAGE_KEY,
   type TicTacToeCell,
@@ -558,33 +557,13 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(host.textContent).toContain("Synced latest progress from another tab");
     expect(host.textContent).not.toContain("Could not undo last action.");
 
-    // Pass again to arm Undo and open New Game picker; a legacy v1 tab edit must NOT cancel UI state.
+    // Pass again to arm Undo and open New Game picker, then delete storage from another tab.
     tapButtonByText(host, "Pass Turn");
     expect(host.textContent).toContain("Player X passed");
     tapButtonByText(host, "New Game");
     expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
-    const legacyPayload = JSON.stringify({
-      v: 1,
-      board: ["O", null, null, null, null, null, null, null, null],
-      currentPlayer: "X",
-      numbers: [1, 2, 3, 4],
-      tokens: [],
-      lastMove: "Legacy",
-    });
-    window.localStorage.setItem(LEGACY_TIC_TAC_TOE_STORAGE_KEY, legacyPayload);
-    window.dispatchEvent(
-      new StorageEvent("storage", {
-        key: LEGACY_TIC_TAC_TOE_STORAGE_KEY,
-        newValue: legacyPayload,
-      }),
-    );
-    flush();
-    expect(host.textContent).toContain("Player X passed");
-    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
-    expect(host.querySelector('[aria-label="Square 1, claimed by X"]')).not.toBeNull();
-    expect(host.querySelector('[aria-label="Square 2, claimed by O"]')).not.toBeNull();
 
-    // Another tab removing v2 storage while that stale v1 key exists clears match + Undo without resurrecting v1.
+    // Another tab removing storage clears match + Undo + picker permanently.
     window.localStorage.removeItem(TIC_TAC_TOE_STORAGE_KEY);
     window.dispatchEvent(
       new StorageEvent("storage", {
@@ -594,7 +573,7 @@ describe("Math Tic-Tac-Toe UI", () => {
     );
     flush();
 
-    // Undo toast and picker are dismissed, board is cleared (not resurrected from v1), and deleted v2 storage stays empty.
+    // Undo toast and picker are dismissed, board is cleared, and deleted storage stays empty.
     expect(host.textContent).not.toContain("Player X passed");
     expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).toBeNull();
     expect(host.querySelector('[aria-label="Square 1, open"]')).not.toBeNull();

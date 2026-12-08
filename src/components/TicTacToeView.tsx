@@ -11,7 +11,6 @@ import {
   getTicTacToeOutcome,
   hasTicTacToeProgress,
   hasTicTacToeTurnActivity,
-  LEGACY_TIC_TAC_TOE_STORAGE_KEY,
   loadTicTacToeSnapshot,
   passTicTacToeTurn,
   saveTicTacToeStateChecked,
@@ -136,20 +135,11 @@ export function TicTacToeView(props: {
       props.onBack();
     };
     const onStorage = (e: StorageEvent) => {
-      if (
-        e.key !== null &&
-        e.key !== TIC_TAC_TOE_STORAGE_KEY &&
-        e.key !== LEGACY_TIC_TAC_TOE_STORAGE_KEY
-      ) {
-        return;
-      }
-      if (e.key === LEGACY_TIC_TAC_TOE_STORAGE_KEY && typeof persistedRaw === "string") {
+      if (e.key !== null && e.key !== TIC_TAC_TOE_STORAGE_KEY) {
         return;
       }
       if (!props.storage) clearMemoryTicTacToeFallback();
-      const synced = loadTicTacToeSnapshot(props.storage, {
-        allowLegacyFallback: e.key !== TIC_TAC_TOE_STORAGE_KEY,
-      });
+      const synced = loadTicTacToeSnapshot(props.storage);
       applyExternalSync(synced.state, synced.raw);
     };
     const onKeyDown = (e: KeyboardEvent) => {

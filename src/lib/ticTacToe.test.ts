@@ -10,7 +10,6 @@ import {
   dealTicTacToeNumbers,
   getTicTacToeOutcome,
   hasResumableTicTacToe,
-  LEGACY_TIC_TAC_TOE_STORAGE_KEY,
   loadTicTacToeSnapshot,
   loadTicTacToeState,
   parseTicTacToeState,
@@ -486,21 +485,18 @@ describe("Math Tic-Tac-Toe engine", () => {
     });
     expect(parseTicTacToeState({ ...legacyV1, mode: "guaranteed" })).toBeNull();
 
-    // Legacy v1 storage key migrates cleanly on load with raw=null for v2 CAS, cleans up v1 on first v2 write, and respects allowLegacyFallback=false.
+    // Stored v1 payload migrates on load with exact raw CAS token and upgrades in place on first v2 write.
     const migStorage = makeMemoryStorage();
-    migStorage.setItem(LEGACY_TIC_TAC_TOE_STORAGE_KEY, JSON.stringify(legacyV1));
+    const legacyV1Raw = JSON.stringify(legacyV1);
+    migStorage.setItem(TIC_TAC_TOE_STORAGE_KEY, legacyV1Raw);
     expect(hasResumableTicTacToe(migStorage)).toBe(true);
     const migSnap = loadTicTacToeSnapshot(migStorage);
-    expect(migSnap.raw).toBeNull();
+    expect(migSnap.raw).toBe(legacyV1Raw);
     expect(migSnap.state).toEqual({
       ...legacyV1,
       v: 2,
       mode: "random",
       passedOnce: false,
-    });
-    expect(loadTicTacToeSnapshot(migStorage, { allowLegacyFallback: false })).toEqual({
-      state: null,
-      raw: null,
     });
 
     const firstV2Write = saveTicTacToeStateChecked(
@@ -509,12 +505,17 @@ describe("Math Tic-Tac-Toe engine", () => {
       migStorage,
     );
     expect(firstV2Write.status).toBe("saved");
-    expect(migStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)).not.toBeNull();
-    expect(migStorage.getItem(LEGACY_TIC_TAC_TOE_STORAGE_KEY)).toBeNull();
+    expect(JSON.parse(migStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)!)).toEqual({
+      ...legacyV1,
+      v: 2,
+      tokens: [],
+      mode: "random",
+      passedOnce: false,
+    });
 
     // Concurrent v2 writer before migrated first write triggers conflict without clobbering.
     const raceStorage = makeMemoryStorage();
-    raceStorage.setItem(LEGACY_TIC_TAC_TOE_STORAGE_KEY, JSON.stringify(legacyV1));
+    raceStorage.setItem(TIC_TAC_TOE_STORAGE_KEY, legacyV1Raw);
     const raceSnap = loadTicTacToeSnapshot(raceStorage);
     const newerV2 = makeState({ mode: "guaranteed", numbers: [2, 3, 4, 5] });
     expect(saveTicTacToeState(newerV2, raceStorage)).toBe(true);

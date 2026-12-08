@@ -37,8 +37,8 @@ export type TicTacToeFeedback =
   | { kind: "passed"; message: string }
   | { kind: "error"; message: string };
 
-export const TIC_TAC_TOE_STORAGE_KEY = "mathBites.v2.ticTacToe";
-export const LEGACY_TIC_TAC_TOE_STORAGE_KEY = "mathBites.v1.ticTacToe";
+// Keep the v1 storage key so v1 and v2 payloads share one CAS slot without dual-key races.
+export const TIC_TAC_TOE_STORAGE_KEY = "mathBites.v1.ticTacToe";
 export const TIC_TAC_TOE_NUMBER_COUNT = 4;
 
 const MAX_GUARANTEED_DEAL_ATTEMPTS = 64;
@@ -533,10 +533,7 @@ function parseRawTicTacToeState(raw: string | null): TicTacToeState | null {
   }
 }
 
-export function loadTicTacToeSnapshot(
-  storage?: StorageLike,
-  options?: { allowLegacyFallback?: boolean },
-): {
+export function loadTicTacToeSnapshot(storage?: StorageLike): {
   state: TicTacToeState | null;
   raw: string | null | undefined;
 } {
@@ -547,19 +544,7 @@ export function loadTicTacToeSnapshot(
   if (!target) return { state: null, raw: undefined };
   try {
     const raw = target.getItem(TIC_TAC_TOE_STORAGE_KEY);
-    if (raw !== null) {
-      return { state: parseRawTicTacToeState(raw), raw };
-    }
-    if (options?.allowLegacyFallback !== false) {
-      const legacyRaw = target.getItem(LEGACY_TIC_TAC_TOE_STORAGE_KEY);
-      if (legacyRaw !== null) {
-        const migrated = parseRawTicTacToeState(legacyRaw);
-        if (migrated !== null) {
-          return { state: migrated, raw: null };
-        }
-      }
-    }
-    return { state: null, raw: null };
+    return { state: parseRawTicTacToeState(raw), raw };
   } catch {
     return { state: null, raw: undefined };
   }
@@ -596,13 +581,6 @@ export function saveTicTacToeStateChecked(
     }
     const raw = JSON.stringify(state);
     target.setItem(TIC_TAC_TOE_STORAGE_KEY, raw);
-    try {
-      if (target.getItem(LEGACY_TIC_TAC_TOE_STORAGE_KEY) !== null) {
-        target.removeItem(LEGACY_TIC_TAC_TOE_STORAGE_KEY);
-      }
-    } catch {
-      // Non-fatal: v2 key is already written.
-    }
     if (!storage) clearMemoryTicTacToeFallback();
     return { status: "saved", raw };
   } catch {
