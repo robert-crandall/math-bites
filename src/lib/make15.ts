@@ -22,10 +22,10 @@ export interface Make15ModeMeta {
 const MAGIC_SQUARE_3X3: readonly number[] = [8, 1, 6, 3, 5, 7, 4, 9, 2];
 
 const MAGIC_SQUARE_4X4: readonly number[] = [
-  16, 3, 2, 13,
-  5, 10, 11, 8,
-  9, 6, 7, 12,
-  4, 15, 14, 1,
+  1, 14, 4, 15,
+  8, 11, 5, 10,
+  13, 2, 16, 3,
+  12, 7, 9, 6,
 ];
 
 export const MAKE_15_MODES: readonly Make15ModeMeta[] = [
@@ -68,7 +68,7 @@ export const MAKE_15_RULES: readonly string[] = [
   "First player holding any 3 cards that add up to 15 wins (or any 4 cards adding up to 34 in Make 34).",
   "Any matching combination in your hand counts - you do not have to use all of your cards.",
   "If all cards are claimed with no winning combination, the round ends in a draw.",
-  "After a round ends, open the Magic Square view to see how Make 15 maps onto Tic-Tac-Toe.",
+  "After a round ends, open the Magic Square view to see the 3×3 or 4×4 magic square (Make 15 is the exact same game as Tic-Tac-Toe).",
 ];
 
 export interface Make15State {

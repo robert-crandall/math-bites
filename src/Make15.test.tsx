@@ -249,7 +249,7 @@ describe("Make 15 UI", () => {
     expect(host.querySelector('[aria-label="Mode: Make 34"]')).not.toBeNull();
     expect((host.querySelector('button[data-card="16"]') as HTMLButtonElement).disabled).toBe(true);
 
-    // Finish the Make 34 win: P1 already has 16; finish 16 + 3 + 2 + 13 = 34
+    // Finish the Make 34 win: P1 already has 16; finish 2 + 3 + 13 + 16 = 34 (row 3 of 4x4 magic square)
     for (const card of [1, 3, 4, 2, 5, 13]) {
       tapCard(host, card);
     }

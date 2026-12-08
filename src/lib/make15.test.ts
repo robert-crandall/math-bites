@@ -65,6 +65,20 @@ describe("Make 15 engine", () => {
       }
     }
 
+    // Make 34 uses a panmagic 4x4 square: 4 corners and all 9 contiguous 2x2 blocks also sum to 34
+    const sq4 = make15ModeMeta("make_34").magicSquare;
+    expect(sq4[0] + sq4[3] + sq4[12] + sq4[15]).toBe(34);
+    for (let r = 0; r < 3; r += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        const blockSum =
+          sq4[r * 4 + c] +
+          sq4[r * 4 + c + 1] +
+          sq4[(r + 1) * 4 + c] +
+          sq4[(r + 1) * 4 + c + 1];
+        expect(blockSum, `2x2 block at (${r},${c})`).toBe(34);
+      }
+    }
+
     // In Make 15, the 8 magic-square lines match every possible 3-card subset of 1..9 summing to 15
     const allTriples: string[] = [];
     for (let a = 1; a <= 9; a += 1) {
@@ -137,9 +151,9 @@ describe("Make 15 engine", () => {
     });
 
     // When a hand has both a magic-square line and a non-line combo containing the last card,
-    // prefer the magic-square line: {1, 2, 3, 13, 15, 16} with preferredCard 16 has
-    // [2, 3, 13, 16] (top row of 4x4 magic square) AND [1, 2, 15, 16] (non-line).
-    expect(findMake15WinningCombo([1, 2, 3, 13, 15, 16], "make_34", 16)).toEqual([2, 3, 13, 16]);
+    // prefer the magic-square line: {1, 2, 4, 14, 15, 16} with preferredCard 15 has
+    // [1, 4, 14, 15] (top row of 4x4 magic square) AND [1, 2, 15, 16] (non-line).
+    expect(findMake15WinningCombo([1, 2, 4, 14, 15, 16], "make_34", 15)).toEqual([1, 4, 14, 15]);
 
     // Full 16-card draw: P1 takes 1..8 (max 4-sum = 26), P2 takes 9..16 (min 4-sum = 42)
     const draw34 = playSequence(
@@ -249,6 +263,14 @@ describe("Make 15 engine", () => {
     expect(saveMake15State(won, storage)).toBe(true);
     expect(loadMake15State(storage)).toEqual(won);
     expect(hasResumableMake15(storage)).toBe(false);
+
+    // Winner mismatch: P1 won (3 cards vs 2) but currentPlayer is P2
+    expect(parseMake15State({ ...won, currentPlayer: "P2" })).toBeNull();
+
+    // Full draw mismatch: Make 15 ends on P1's 9th pick, so currentPlayer P2 is invalid
+    const draw15 = playSequence("make_15", [5, 1, 8, 2, 6, 4, 3, 7, 9]);
+    expect(parseMake15State(draw15)).toEqual(draw15);
+    expect(parseMake15State({ ...draw15, currentPlayer: "P2" })).toBeNull();
 
     clearMemoryMake15Fallback();
     expect(MAKE_15_STORAGE_KEY).toBe("mathBites.v1.make15");
