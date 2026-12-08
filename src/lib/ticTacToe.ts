@@ -319,7 +319,13 @@ export function parseTicTacToeState(raw: unknown): TicTacToeState | null {
   };
 }
 
+export type TicTacToeSaveResult =
+  | { status: "saved"; raw: string }
+  | { status: "conflict"; current: TicTacToeState | null; raw: string | null }
+  | { status: "error" };
+
 let memoryFallback: TicTacToeState | null = null;
+let memoryFallbackBaseRaw: string | null | undefined = undefined;
 
 function resolveStorage(storage?: StorageLike): StorageLike | null {
   if (storage) return storage;
@@ -333,37 +339,81 @@ function resolveStorage(storage?: StorageLike): StorageLike | null {
   return null;
 }
 
-export function loadTicTacToeState(storage?: StorageLike): TicTacToeState | null {
-  if (!storage && memoryFallback !== null) return memoryFallback;
-  const target = resolveStorage(storage);
-  if (!target) return null;
+function parseRawTicTacToeState(raw: string | null): TicTacToeState | null {
+  if (raw === null) return null;
   try {
-    const raw = target.getItem(TIC_TAC_TOE_STORAGE_KEY);
-    if (!raw) return null;
     return parseTicTacToeState(JSON.parse(raw));
   } catch {
     return null;
   }
 }
 
-export function saveTicTacToeState(state: TicTacToeState, storage?: StorageLike): boolean {
+export function loadTicTacToeSnapshot(storage?: StorageLike): {
+  state: TicTacToeState | null;
+  raw: string | null | undefined;
+} {
+  if (!storage && memoryFallback !== null) {
+    return { state: memoryFallback, raw: memoryFallbackBaseRaw };
+  }
+  const target = resolveStorage(storage);
+  if (!target) return { state: null, raw: undefined };
+  try {
+    const raw = target.getItem(TIC_TAC_TOE_STORAGE_KEY);
+    return { state: parseRawTicTacToeState(raw), raw };
+  } catch {
+    return { state: null, raw: undefined };
+  }
+}
+
+export function loadTicTacToeState(storage?: StorageLike): TicTacToeState | null {
+  return loadTicTacToeSnapshot(storage).state;
+}
+
+export function saveTicTacToeStateChecked(
+  state: TicTacToeState,
+  expectedRaw: string | null | undefined,
+  storage?: StorageLike,
+): TicTacToeSaveResult {
   const target = resolveStorage(storage);
   if (!target) {
-    if (!storage) memoryFallback = state;
-    return false;
+    if (!storage) {
+      memoryFallback = state;
+      memoryFallbackBaseRaw = undefined;
+    }
+    return { status: "error" };
   }
   try {
-    target.setItem(TIC_TAC_TOE_STORAGE_KEY, JSON.stringify(state));
-    if (!storage) memoryFallback = null;
-    return true;
+    if (expectedRaw !== undefined) {
+      const currentRaw = target.getItem(TIC_TAC_TOE_STORAGE_KEY);
+      if (currentRaw !== expectedRaw) {
+        if (!storage) clearMemoryTicTacToeFallback();
+        return {
+          status: "conflict",
+          current: parseRawTicTacToeState(currentRaw),
+          raw: currentRaw,
+        };
+      }
+    }
+    const raw = JSON.stringify(state);
+    target.setItem(TIC_TAC_TOE_STORAGE_KEY, raw);
+    if (!storage) clearMemoryTicTacToeFallback();
+    return { status: "saved", raw };
   } catch {
-    if (!storage) memoryFallback = state;
-    return false;
+    if (!storage) {
+      memoryFallback = state;
+      memoryFallbackBaseRaw = expectedRaw;
+    }
+    return { status: "error" };
   }
+}
+
+export function saveTicTacToeState(state: TicTacToeState, storage?: StorageLike): boolean {
+  return saveTicTacToeStateChecked(state, undefined, storage).status === "saved";
 }
 
 export function clearMemoryTicTacToeFallback(): void {
   memoryFallback = null;
+  memoryFallbackBaseRaw = undefined;
 }
 
 export function hasResumableTicTacToe(storage?: StorageLike): boolean {

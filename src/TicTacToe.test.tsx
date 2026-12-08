@@ -87,6 +87,11 @@ describe("Math Tic-Tac-Toe UI", () => {
 
     expect(host.querySelector('[data-game-play="tic_tac_toe"]')).not.toBeNull();
     expect(host.textContent).toContain("Player X's turn");
+    const rows = host.querySelectorAll('[role="grid"] > [role="row"]');
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.querySelectorAll('[role="gridcell"]')).toHaveLength(3);
+    }
     expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
 
     // Build 9 - 4 + 3 - 2 = 6 (valid expression, must NOT auto-claim before Claim Square)
@@ -312,5 +317,82 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(host.querySelector('[aria-label="Current expression"]')?.textContent).toBe(
       exprBeforeLeave,
     );
+  });
+
+  it("rejects stale cross-tab writes on token edits and Undo, and clears match + Undo when storage is deleted", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const rng = seqRng([
+      0.1, 0.2, 0.3, 0.8,
+      0.0, 0.1, 0.4, 0.7,
+      0.2, 0.3, 0.4, 0.5,
+    ]);
+
+    dispose = render(
+      () => (
+        <ToastProvider>
+          <TicTacToeView onBack={() => {}} rng={rng} />
+        </ToastProvider>
+      ),
+      host,
+    );
+    flush();
+
+    // Another tab saves a newer claim before this tab receives its storage event.
+    const tabBClaim: TicTacToeState = {
+      v: 1,
+      board: ["X", null, null, null, null, null, null, null, null],
+      currentPlayer: "O",
+      numbers: [1, 2, 5, 8],
+      tokens: [],
+      lastMove: "Player X claimed 1 with 9 − 4 − 3 − 1",
+    };
+    saveTicTacToeState(tabBClaim);
+
+    // Token edit in this tab must NOT overwrite Tab B's claim; it reloads Tab B's match.
+    tapButtonByAria(host, "Number 9");
+    expect(JSON.parse(window.localStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)!)).toEqual(tabBClaim);
+    expect(host.querySelector('[aria-label="Square 1, claimed by X"]')).not.toBeNull();
+    expect(host.textContent).toContain("Player O's turn");
+    expect(host.textContent).toContain("Synced latest progress from another tab");
+
+    // Pass Turn in this tab (showing Undo toast), then another tab saves a newer claim before storage event.
+    tapButtonByText(host, "Pass Turn");
+    expect(host.textContent).toContain("Player O passed");
+    const tabBSecondClaim: TicTacToeState = {
+      ...tabBClaim,
+      board: ["X", "O", null, null, null, null, null, null, null],
+      currentPlayer: "X",
+      numbers: [3, 4, 5, 6],
+      lastMove: "Player O claimed 2 with 8 − 5 − 2 + 1",
+    };
+    saveTicTacToeState(tabBSecondClaim);
+
+    // Clicking Undo must NOT overwrite Tab B's second claim; it reloads Tab B's state instead.
+    tapButtonByText(host, "Undo");
+    expect(JSON.parse(window.localStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)!)).toEqual(
+      tabBSecondClaim,
+    );
+    expect(host.querySelector('[aria-label="Square 2, claimed by O"]')).not.toBeNull();
+    expect(host.textContent).toContain("Synced latest progress from another tab");
+    expect(host.textContent).not.toContain("Could not undo last action.");
+
+    // Pass again to arm Undo, then another tab removes storage and fires storage event.
+    tapButtonByText(host, "Pass Turn");
+    expect(host.textContent).toContain("Player X passed");
+    window.localStorage.removeItem(TIC_TAC_TOE_STORAGE_KEY);
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: TIC_TAC_TOE_STORAGE_KEY,
+        newValue: null,
+      }),
+    );
+    flush();
+
+    // Undo toast is dismissed, board is cleared, and deleted storage stays empty.
+    expect(host.textContent).not.toContain("Player X passed");
+    expect(host.querySelector('[aria-label="Square 1, open"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Square 2, open"]')).not.toBeNull();
+    expect(window.localStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)).toBeNull();
   });
 });

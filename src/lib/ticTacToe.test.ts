@@ -9,10 +9,12 @@ import {
   dealTicTacToeNumbers,
   getTicTacToeOutcome,
   hasResumableTicTacToe,
+  loadTicTacToeSnapshot,
   loadTicTacToeState,
   parseTicTacToeState,
   passTicTacToeTurn,
   saveTicTacToeState,
+  saveTicTacToeStateChecked,
   submitTicTacToeExpression,
   TIC_TAC_TOE_STORAGE_KEY,
   type TicTacToeCell,
@@ -307,5 +309,34 @@ describe("Math Tic-Tac-Toe engine", () => {
     expect(loadTicTacToeState(brokenStorage)).toBeNull();
     expect(saveTicTacToeState(passHeavy, brokenStorage)).toBe(false);
     expect(hasResumableTicTacToe(brokenStorage)).toBe(false);
+  });
+
+  it("rejects stale checked writes when another writer modified or removed storage", () => {
+    const storage = makeMemoryStorage();
+    const initial = makeState({ numbers: [1, 2, 3, 4] });
+    const firstSave = saveTicTacToeStateChecked(initial, null, storage);
+    expect(firstSave.status).toBe("saved");
+    if (firstSave.status !== "saved") return;
+
+    const otherTabState = makeState({
+      board: ["X", null, null, null, null, null, null, null, null],
+      currentPlayer: "O",
+      numbers: [5, 6, 7, 8],
+    });
+    expect(saveTicTacToeState(otherTabState, storage)).toBe(true);
+
+    const staleEdit = { ...initial, tokens: ["1"] };
+    const conflict = saveTicTacToeStateChecked(staleEdit, firstSave.raw, storage);
+    expect(conflict.status).toBe("conflict");
+    if (conflict.status === "conflict") {
+      expect(conflict.current).toEqual(otherTabState);
+    }
+    expect(loadTicTacToeState(storage)).toEqual(otherTabState);
+
+    const snap = loadTicTacToeSnapshot(storage);
+    storage.removeItem(TIC_TAC_TOE_STORAGE_KEY);
+    const deleteConflict = saveTicTacToeStateChecked(staleEdit, snap.raw, storage);
+    expect(deleteConflict).toEqual({ status: "conflict", current: null, raw: null });
+    expect(storage.getItem(TIC_TAC_TOE_STORAGE_KEY)).toBeNull();
   });
 });

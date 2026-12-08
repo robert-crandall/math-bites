@@ -10,9 +10,9 @@ import {
   createNewTicTacToeGame,
   getTicTacToeOutcome,
   hasTicTacToeProgress,
-  loadTicTacToeState,
+  loadTicTacToeSnapshot,
   passTicTacToeTurn,
-  saveTicTacToeState,
+  saveTicTacToeStateChecked,
   submitTicTacToeExpression,
   TIC_TAC_TOE_RULES,
   TIC_TAC_TOE_STORAGE_KEY,
@@ -22,6 +22,12 @@ import {
 import { Make1Keypad } from "./MathKeypad";
 import { useToast } from "./UndoToast";
 
+const BOARD_ROWS: readonly (readonly [number, number, number])[] = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+];
+
 export function TicTacToeView(props: {
   onBack: () => void;
   onStorageError?: () => void;
@@ -30,19 +36,15 @@ export function TicTacToeView(props: {
 }) {
   const toast = useToast();
 
-  function persistState(next: TicTacToeState) {
-    if (!saveTicTacToeState(next, props.storage)) {
-      props.onStorageError?.();
-    }
-  }
-
-  const saved = loadTicTacToeState(props.storage);
+  const initialSnap = loadTicTacToeSnapshot(props.storage);
+  const saved = initialSnap.state;
   const resumable = saved && !getTicTacToeOutcome(saved.board).isOver ? saved : null;
   const initial = resumable ?? createNewTicTacToeGame(props.rng);
 
   const [state, setState] = createSignal<TicTacToeState>(initial);
   const [feedback, setFeedback] = createSignal<TicTacToeFeedback | null>(null);
 
+  let persistedRaw: string | null | undefined = initialSnap.raw;
   let poppedByHistory = false;
   let disposed = false;
   let undoToastId: number | null = null;
@@ -55,27 +57,55 @@ export function TicTacToeView(props: {
     }
   }
 
+  function applyExternalSync(
+    syncedState: TicTacToeState | null,
+    syncedRaw: string | null | undefined,
+    notifyConflict = false,
+  ) {
+    dismissUndoToast();
+    setFeedback(null);
+    persistedRaw = syncedRaw;
+    setState(syncedState ?? createNewTicTacToeGame(props.rng));
+    if (notifyConflict) {
+      toast.showToast(
+        syncedState
+          ? "Synced latest progress from another tab"
+          : "Saved game was cleared in another tab",
+      );
+    }
+  }
+
+  function commitState(next: TicTacToeState): boolean {
+    dismissUndoToast();
+    const res = saveTicTacToeStateChecked(next, persistedRaw, props.storage);
+    if (res.status === "conflict") {
+      applyExternalSync(res.current, res.raw, true);
+      return false;
+    }
+    if (res.status === "saved") {
+      persistedRaw = res.raw;
+    } else {
+      props.onStorageError?.();
+    }
+    setState(next);
+    return true;
+  }
+
   function showStateUndoToast(message: string, prev: TicTacToeState) {
     if (disposed) return;
     undoToastId = toast.showToast(message, () => {
       undoToastId = null;
       if (disposed) return false;
-      persistState(prev);
-      setState(prev);
-      setFeedback(null);
+      if (commitState(prev)) {
+        setFeedback(null);
+      }
       return true;
     });
   }
 
-  function commitState(next: TicTacToeState) {
-    dismissUndoToast();
-    persistState(next);
-    setState(next);
-  }
-
   onSettled(() => {
     if (!resumable) {
-      persistState(initial);
+      commitState(initial);
     }
     try {
       window.history.pushState({ mathBitesTicTacToe: true }, "");
@@ -89,12 +119,8 @@ export function TicTacToeView(props: {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== null && e.key !== TIC_TAC_TOE_STORAGE_KEY) return;
       if (!props.storage) clearMemoryTicTacToeFallback();
-      const synced = loadTicTacToeState(props.storage);
-      if (synced) {
-        dismissUndoToast();
-        setState(synced);
-        setFeedback(null);
-      }
+      const synced = loadTicTacToeSnapshot(props.storage);
+      applyExternalSync(synced.state, synced.raw);
     };
     window.addEventListener("popstate", onPopState);
     window.addEventListener("storage", onStorage);
@@ -127,32 +153,29 @@ export function TicTacToeView(props: {
       setFeedback({ kind: "error", message: res.error });
       return;
     }
-    if (res.state !== state()) {
+    if (res.state !== state() && commitState(res.state)) {
       setFeedback(null);
-      commitState(res.state);
     }
   }
 
   function handleBackspace() {
     const next = backspaceTicTacToeToken(state());
-    if (next !== state()) {
+    if (next !== state() && commitState(next)) {
       setFeedback(null);
-      commitState(next);
     }
   }
 
   function handleClear() {
     const next = clearTicTacToeTokens(state());
-    if (next !== state()) {
+    if (next !== state() && commitState(next)) {
       setFeedback(null);
-      commitState(next);
     }
   }
 
   function handleSubmit() {
     const res = submitTicTacToeExpression(state(), props.rng);
-    if (res.state !== state()) {
-      commitState(res.state);
+    if (res.state !== state() && !commitState(res.state)) {
+      return;
     }
     setFeedback(res.feedback);
   }
@@ -161,7 +184,7 @@ export function TicTacToeView(props: {
     const prev = state();
     const res = passTicTacToeTurn(prev, props.rng);
     if (res.state !== prev) {
-      commitState(res.state);
+      if (!commitState(res.state)) return;
       showStateUndoToast(`Player ${prev.currentPlayer} passed`, prev);
     }
     setFeedback(res.feedback);
@@ -171,7 +194,7 @@ export function TicTacToeView(props: {
     const prev = state();
     const hadProgress = hasTicTacToeProgress(prev);
     const fresh = createNewTicTacToeGame(props.rng);
-    commitState(fresh);
+    if (!commitState(fresh)) return;
     setFeedback(null);
 
     if (hadProgress) {
@@ -293,63 +316,74 @@ export function TicTacToeView(props: {
         </Show>
 
         <div
-          class="w-full max-w-[252px] grid grid-cols-3 gap-2"
+          class="w-full max-w-[252px] flex flex-col gap-2"
           role="grid"
           aria-label="Math Tic-Tac-Toe board"
         >
-          <For each={state().board}>
-            {(cell, idx) => {
-              const squareNum = () => idx() + 1;
-              const isWinCell = () => winningSet().has(idx());
-              const cellLabel = () =>
-                cell ? `Square ${squareNum()}, claimed by ${cell}` : `Square ${squareNum()}, open`;
-              return (
-                <div
-                  role="gridcell"
-                  aria-label={cellLabel()}
-                  class={[
-                    "aspect-square rounded-xl border-2 relative flex items-center justify-center select-none transition-colors",
-                    isWinCell()
-                      ? "bg-success border-success text-success-content ring-2 ring-success/45"
-                      : cell === "X"
-                        ? [
-                            "bg-primary/14 border-primary/45 text-primary",
-                            outcome().winner ? "opacity-55" : "",
-                          ]
-                        : cell === "O"
-                          ? [
-                              "bg-info/14 border-info/45 text-info",
-                              outcome().winner ? "opacity-55" : "",
-                            ]
-                          : [
-                              "bg-base-100 border-base-300 text-muted",
-                              outcome().winner ? "opacity-55" : "",
-                            ],
-                  ]}
-                >
-                  <Show
-                    when={cell}
-                    fallback={
-                      <span class="text-xl font-bold tabular-nums text-muted/90">
-                        {squareNum()}
-                      </span>
-                    }
-                  >
-                    {(owner) => (
-                      <>
-                        <span
-                          class="absolute top-1 left-1.5 text-[11px] font-semibold tabular-nums opacity-65"
-                          aria-hidden="true"
+          <For each={BOARD_ROWS}>
+            {(row) => (
+              <div class="grid grid-cols-3 gap-2" role="row">
+                <For each={row}>
+                  {(idx) => {
+                    const cell = () => state().board[idx];
+                    const squareNum = idx + 1;
+                    const isWinCell = () => winningSet().has(idx);
+                    const cellLabel = () => {
+                      const mark = cell();
+                      return mark
+                        ? `Square ${squareNum}, claimed by ${mark}`
+                        : `Square ${squareNum}, open`;
+                    };
+                    return (
+                      <div
+                        role="gridcell"
+                        aria-label={cellLabel()}
+                        class={[
+                          "aspect-square rounded-xl border-2 relative flex items-center justify-center select-none transition-colors",
+                          isWinCell()
+                            ? "bg-success border-success text-success-content ring-2 ring-success/45"
+                            : cell() === "X"
+                              ? [
+                                  "bg-primary/14 border-primary/45 text-primary",
+                                  outcome().winner ? "opacity-55" : "",
+                                ]
+                              : cell() === "O"
+                                ? [
+                                    "bg-info/14 border-info/45 text-info",
+                                    outcome().winner ? "opacity-55" : "",
+                                  ]
+                                : [
+                                    "bg-base-100 border-base-300 text-muted",
+                                    outcome().winner ? "opacity-55" : "",
+                                  ],
+                        ]}
+                      >
+                        <Show
+                          when={cell()}
+                          fallback={
+                            <span class="text-xl font-bold tabular-nums text-muted/90">
+                              {squareNum}
+                            </span>
+                          }
                         >
-                          {squareNum()}
-                        </span>
-                        <span class="text-3xl font-extrabold leading-none">{owner()}</span>
-                      </>
-                    )}
-                  </Show>
-                </div>
-              );
-            }}
+                          {(owner) => (
+                            <>
+                              <span
+                                class="absolute top-1 left-1.5 text-[11px] font-semibold tabular-nums opacity-65"
+                                aria-hidden="true"
+                              >
+                                {squareNum}
+                              </span>
+                              <span class="text-3xl font-extrabold leading-none">{owner()}</span>
+                            </>
+                          )}
+                        </Show>
+                      </div>
+                    );
+                  }}
+                </For>
+              </div>
+            )}
           </For>
         </div>
 
