@@ -300,6 +300,23 @@
   --p-erc: oklch(16% 0.03 20);
 }
 
+/* Make 15: Plum Slate & Orchid (high orchid-vs-blue separation for P1/P2) */
+:root:has([data-game-play="make_15"]),
+[data-game="make_15"] {
+  --p-b1: oklch(22% 0.014 315);
+  --p-b2: oklch(16.5% 0.011 315);
+  --p-b3: oklch(30.5% 0.02 315);
+  --p-bc: oklch(94% 0.008 315);
+  --p-primary: oklch(76% 0.145 318);
+  --p-pc: oklch(17% 0.03 315);
+  --p-success: oklch(73% 0.145 150);
+  --p-suc: oklch(16% 0.03 150);
+  --p-warning: oklch(80% 0.13 80);
+  --p-wac: oklch(18% 0.03 80);
+  --p-error: oklch(70% 0.165 20);
+  --p-erc: oklch(16% 0.03 20);
+}
+
 :root[data-theme="dark"]:has([data-game-play]) {
   --color-base-100: var(--p-b1);
   --color-base-200: var(--p-b2);
