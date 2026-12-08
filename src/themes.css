@@ -283,6 +283,23 @@
   --p-erc: oklch(16% 0.03 20);
 }
 
+/* Math Bump: Deep Olive & Gold (high blue-vs-gold separation for P1/P2) */
+:root:has([data-game-play="math_bump"]),
+[data-game="math_bump"] {
+  --p-b1: oklch(22% 0.012 95);
+  --p-b2: oklch(16.5% 0.01 95);
+  --p-b3: oklch(30.5% 0.018 95);
+  --p-bc: oklch(94% 0.008 95);
+  --p-primary: oklch(82% 0.145 92);
+  --p-pc: oklch(17% 0.03 90);
+  --p-success: oklch(73% 0.145 150);
+  --p-suc: oklch(16% 0.03 150);
+  --p-warning: oklch(80% 0.13 80);
+  --p-wac: oklch(18% 0.03 80);
+  --p-error: oklch(70% 0.165 20);
+  --p-erc: oklch(16% 0.03 20);
+}
+
 :root[data-theme="dark"]:has([data-game-play]) {
   --color-base-100: var(--p-b1);
   --color-base-200: var(--p-b2);
