@@ -12,7 +12,46 @@ import type { StorageLike } from "./storage";
 
 export type TicTacToePlayer = "X" | "O";
 export type TicTacToeCell = TicTacToePlayer | null;
-export type TicTacToeMode = "guaranteed" | "random";
+export type TicTacToeMode = "junior" | "classic" | "wild";
+
+export interface TicTacToeModeMeta {
+  value: TicTacToeMode;
+  label: string;
+  description: string;
+  guaranteedMatch: boolean;
+  basicOpsOnly: boolean;
+}
+
+export const TIC_TAC_TOE_MODES: readonly TicTacToeModeMeta[] = [
+  {
+    value: "junior",
+    label: "Junior",
+    description: "+ − × ÷ ( ) · guaranteed match",
+    guaranteedMatch: true,
+    basicOpsOnly: true,
+  },
+  {
+    value: "classic",
+    label: "Classic",
+    description: "All Make 1 ops · guaranteed match",
+    guaranteedMatch: true,
+    basicOpsOnly: false,
+  },
+  {
+    value: "wild",
+    label: "Wild",
+    description: "All Make 1 ops · match not guaranteed",
+    guaranteedMatch: false,
+    basicOpsOnly: false,
+  },
+];
+
+export function ticTacToeModeMeta(mode: TicTacToeMode): TicTacToeModeMeta {
+  return TIC_TAC_TOE_MODES.find((m) => m.value === mode) ?? TIC_TAC_TOE_MODES[1];
+}
+
+const EXPANDED_OPS = new Set(["^", "sqrt", "!"]);
+const JUNIOR_OPS_ERROR = "Junior mode uses +, −, ×, ÷, and ( ) only.";
 
 export interface TicTacToeState {
   v: 2;
@@ -47,10 +86,10 @@ const GUARANTEED_FALLBACK_HAND: readonly number[] = [1, 2, 3, 4];
 export const TIC_TAC_TOE_RULES: readonly string[] = [
   "Squares 1 through 9 form a standard 3×3 Tic-Tac-Toe board.",
   "On your turn, combine all 4 random numbers (1–10) once into an expression equal to an open square (1–9), then tap Claim Square.",
-  "Make 1 rules apply: +, −, ×, ÷, ( ), integer exponents (^, |e| ≤ 32), exact rational square roots (√), and factorials (!, 0–20); no unary minus, digit concatenation, or implicit multiplication.",
+  "Classic and Wild use full Make 1 rules: +, −, ×, ÷, ( ), integer exponents (^, |e| ≤ 32), exact rational square roots (√), and factorials (!, 0–20); Junior uses +, −, ×, ÷, and ( ) only. No unary minus, digit concatenation, or implicit multiplication.",
   "If your expression misses or hits a claimed square, you see what it evaluated to and can keep editing.",
   "Stuck? Tap Pass Turn to hand the same 4 numbers to the other player. If they pass too, 4 fresh numbers are dealt back to the first player. Three in a row wins!",
-  "When starting a new game, choose Guaranteed match (every deal can make an open square) or Match not guaranteed (pure random 1–10 deals).",
+  "Choose a preset on New Game: Junior (+ − × ÷ ( ), guaranteed match), Classic (all ops, guaranteed match), or Wild (all ops, match not guaranteed).",
 ];
 
 const WIN_LINES: readonly (readonly [number, number, number])[] = [
@@ -211,7 +250,11 @@ export function dealTicTacToeNumbers(
   rng: () => number = Math.random,
   options?: { mode: TicTacToeMode; board: readonly TicTacToeCell[] },
 ): number[] {
-  if (!options || options.mode === "random" || openSquareMask(options.board) === 0) {
+  if (
+    !options ||
+    !ticTacToeModeMeta(options.mode).guaranteedMatch ||
+    openSquareMask(options.board) === 0
+  ) {
     return drawUniformTicTacToeNumbers(rng);
   }
   for (let attempt = 0; attempt < MAX_GUARANTEED_DEAL_ATTEMPTS; attempt += 1) {
@@ -277,7 +320,7 @@ export function hasTicTacToeProgress(state: TicTacToeState): boolean {
 
 export function createNewTicTacToeGame(
   rng: () => number = Math.random,
-  mode: TicTacToeMode = "guaranteed",
+  mode: TicTacToeMode = "classic",
 ): TicTacToeState {
   const board = Array<TicTacToeCell>(9).fill(null);
   return {
@@ -298,6 +341,9 @@ export function appendTicTacToeToken(
 ): { state: TicTacToeState; error: string | null } {
   if (getTicTacToeOutcome(state.board).isOver) {
     return { state, error: null };
+  }
+  if (ticTacToeModeMeta(state.mode).basicOpsOnly && EXPANDED_OPS.has(token)) {
+    return { state, error: JUNIOR_OPS_ERROR };
   }
   if (state.tokens.length >= MAX_TOKENS) {
     return { state, error: `Expression reached the ${MAX_TOKENS}-token limit.` };
@@ -350,6 +396,15 @@ export function submitTicTacToeExpression(
         kind: "error",
         message: "Build an expression using all 4 numbers to claim a square (1–9).",
       },
+    };
+  }
+  if (
+    ticTacToeModeMeta(state.mode).basicOpsOnly &&
+    state.tokens.some((tok) => EXPANDED_OPS.has(tok))
+  ) {
+    return {
+      state,
+      feedback: { kind: "error", message: JUNIOR_OPS_ERROR },
     };
   }
 
@@ -449,6 +504,13 @@ export function passTicTacToeTurn(
   };
 }
 
+function parsePersistedMode(rawMode: unknown): TicTacToeMode | null {
+  if (rawMode === "junior" || rawMode === "classic" || rawMode === "wild") return rawMode;
+  if (rawMode === "guaranteed") return "classic";
+  if (rawMode === "random") return "wild";
+  return null;
+}
+
 export function parseTicTacToeState(raw: unknown): TicTacToeState | null {
   if (!isPlainObject(raw)) return null;
   const isV1 = raw.v === 1;
@@ -483,13 +545,18 @@ export function parseTicTacToeState(raw: unknown): TicTacToeState | null {
 
   if (raw.lastMove !== null && typeof raw.lastMove !== "string") return null;
 
-  let mode: TicTacToeMode = "random";
+  let mode: TicTacToeMode = "wild";
   let passedOnce = false;
   if (isV2) {
-    if (raw.mode !== "guaranteed" && raw.mode !== "random") return null;
+    const parsedMode = parsePersistedMode(raw.mode);
+    if (parsedMode === null) return null;
     if (typeof raw.passedOnce !== "boolean") return null;
-    mode = raw.mode;
+    mode = parsedMode;
     passedOnce = raw.passedOnce;
+  }
+
+  if (ticTacToeModeMeta(mode).basicOpsOnly && tokens.some((tok) => EXPANDED_OPS.has(tok))) {
+    return null;
   }
 
   return {

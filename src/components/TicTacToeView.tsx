@@ -15,8 +15,10 @@ import {
   passTicTacToeTurn,
   saveTicTacToeStateChecked,
   submitTicTacToeExpression,
+  TIC_TAC_TOE_MODES,
   TIC_TAC_TOE_RULES,
   TIC_TAC_TOE_STORAGE_KEY,
+  ticTacToeModeMeta,
   type TicTacToeFeedback,
   type TicTacToeMode,
   type TicTacToeState,
@@ -30,19 +32,6 @@ const BOARD_ROWS: readonly (readonly [number, number, number])[] = [
   [6, 7, 8],
 ];
 
-const MODE_OPTIONS: readonly { value: TicTacToeMode; label: string; description: string }[] = [
-  {
-    value: "guaranteed",
-    label: "Guaranteed match",
-    description: "Every deal can make an open square",
-  },
-  {
-    value: "random",
-    label: "Match not guaranteed",
-    description: "Pure random 1–10 numbers",
-  },
-];
-
 export function TicTacToeView(props: {
   onBack: () => void;
   onStorageError?: () => void;
@@ -54,7 +43,7 @@ export function TicTacToeView(props: {
   const initialSnap = loadTicTacToeSnapshot(props.storage);
   const saved = initialSnap.state;
   const resumable = saved && !getTicTacToeOutcome(saved.board).isOver ? saved : null;
-  const initial = resumable ?? createNewTicTacToeGame(props.rng);
+  const initial = resumable ?? createNewTicTacToeGame(props.rng, saved?.mode ?? "classic");
 
   const [state, setState] = createSignal<TicTacToeState>(initial);
   const [feedback, setFeedback] = createSignal<TicTacToeFeedback | null>(null);
@@ -169,6 +158,7 @@ export function TicTacToeView(props: {
   }
 
   const outcome = createMemo(() => getTicTacToeOutcome(state().board));
+  const modeMeta = createMemo(() => ticTacToeModeMeta(state().mode));
   const winningSet = createMemo(() => new Set<number>(outcome().winningLine ?? []));
   const remainingNumbers = createMemo(() =>
     countRemainingTicTacToeNumbers(state().numbers, state().tokens),
@@ -260,10 +250,10 @@ export function TicTacToeView(props: {
           : 0;
     if (!step) return;
     e.preventDefault();
-    const nextIdx = (idx + step + MODE_OPTIONS.length) % MODE_OPTIONS.length;
+    const nextIdx = (idx + step + TIC_TAC_TOE_MODES.length) % TIC_TAC_TOE_MODES.length;
     const nextBtn =
       e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIdx];
-    if (handleSelectFreshMode(MODE_OPTIONS[nextIdx].value) && nextBtn?.isConnected) {
+    if (handleSelectFreshMode(TIC_TAC_TOE_MODES[nextIdx].value) && nextBtn?.isConnected) {
       nextBtn.focus();
     }
   }
@@ -285,13 +275,9 @@ export function TicTacToeView(props: {
             <span class="badge badge-xs badge-soft badge-primary font-semibold">2P</span>
             <span
               class="badge badge-xs badge-ghost text-muted font-semibold"
-              aria-label={
-                state().mode === "guaranteed"
-                  ? "Mode: Guaranteed match"
-                  : "Mode: Match not guaranteed"
-              }
+              aria-label={`Mode: ${modeMeta().label}`}
             >
-              {state().mode === "guaranteed" ? "Guaranteed" : "Random"}
+              {modeMeta().label}
             </span>
           </div>
 
@@ -326,27 +312,30 @@ export function TicTacToeView(props: {
               </button>
             </div>
             <div class="flex flex-col gap-2">
-              <For each={MODE_OPTIONS}>
-                {(opt) => (
-                  <button
-                    type="button"
-                    class={[
-                      "btn h-auto min-h-11 py-2 px-3 w-full flex flex-col items-start gap-0.5 text-left touch-manipulation",
-                      opt.value === "guaranteed" ? "btn-primary" : "btn-outline bg-base-100",
-                    ]}
-                    onClick={() => startNewGame(opt.value)}
-                  >
-                    <span class="font-bold text-sm leading-tight">{opt.label}</span>
-                    <span
+              <For each={TIC_TAC_TOE_MODES}>
+                {(opt) => {
+                  const isCurrent = () => opt.value === state().mode;
+                  return (
+                    <button
+                      type="button"
                       class={[
-                        "text-xs font-normal leading-snug",
-                        opt.value === "guaranteed" ? "opacity-85" : "text-muted",
+                        "btn h-auto min-h-11 py-2 px-3 w-full flex flex-col items-start gap-0.5 text-left touch-manipulation",
+                        isCurrent() ? "btn-primary" : "btn-outline bg-base-100",
                       ]}
+                      onClick={() => startNewGame(opt.value)}
                     >
-                      {opt.description}
-                    </span>
-                  </button>
-                )}
+                      <span class="font-bold text-sm leading-tight">{opt.label}</span>
+                      <span
+                        class={[
+                          "text-xs font-normal leading-snug",
+                          isCurrent() ? "opacity-85" : "text-muted",
+                        ]}
+                      >
+                        {opt.description}
+                      </span>
+                    </button>
+                  );
+                }}
               </For>
             </div>
           </section>
@@ -363,34 +352,37 @@ export function TicTacToeView(props: {
         </details>
 
         <Show when={showFreshModeSwitcher()}>
-          <div
-            class="w-full max-w-sm grid grid-cols-2 gap-1.5 bg-base-200 p-1 rounded-xl"
-            role="radiogroup"
-            aria-label="New game mode"
-          >
-            <For each={MODE_OPTIONS}>
-              {(opt) => {
-                const active = () => state().mode === opt.value;
-                return (
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={active() ? "true" : "false"}
-                    tabindex={active() ? 0 : -1}
-                    class={[
-                      "btn btn-sm border-0 min-h-11 sm:min-h-9 px-2 text-xs touch-manipulation",
-                      active()
-                        ? "bg-base-100 text-base-content shadow-xs font-semibold"
-                        : "bg-transparent text-muted hover:text-base-content",
-                    ]}
-                    onClick={() => handleSelectFreshMode(opt.value)}
-                    onKeyDown={(e) => handleModeRadioKeyDown(e, MODE_OPTIONS.indexOf(opt))}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              }}
-            </For>
+          <div class="w-full max-w-sm flex flex-col gap-1">
+            <div
+              class="w-full grid grid-cols-3 gap-1.5 bg-base-200 p-1 rounded-xl"
+              role="radiogroup"
+              aria-label="New game mode"
+            >
+              <For each={TIC_TAC_TOE_MODES}>
+                {(opt) => {
+                  const active = () => state().mode === opt.value;
+                  return (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={active() ? "true" : "false"}
+                      tabindex={active() ? 0 : -1}
+                      class={[
+                        "btn btn-sm border-0 min-h-11 sm:min-h-9 px-2 text-xs touch-manipulation",
+                        active()
+                          ? "bg-base-100 text-base-content shadow-xs font-semibold"
+                          : "bg-transparent text-muted hover:text-base-content",
+                      ]}
+                      onClick={() => handleSelectFreshMode(opt.value)}
+                      onKeyDown={(e) => handleModeRadioKeyDown(e, TIC_TAC_TOE_MODES.indexOf(opt))}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                }}
+              </For>
+            </div>
+            <p class="text-[11px] text-muted text-center">{modeMeta().description}</p>
           </div>
         </Show>
 
@@ -458,21 +450,22 @@ export function TicTacToeView(props: {
               </Show>
             </div>
             <div class="flex flex-col gap-2">
-              <div class="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  class="btn btn-primary min-h-11 font-bold text-xs sm:text-sm touch-manipulation"
-                  onClick={() => startNewGame("guaranteed")}
-                >
-                  Guaranteed match
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-outline min-h-11 font-semibold text-xs sm:text-sm bg-base-100 touch-manipulation"
-                  onClick={() => startNewGame("random")}
-                >
-                  Match not guaranteed
-                </button>
+              <span class="text-xs font-medium text-muted">Play again</span>
+              <div class="grid grid-cols-3 gap-2">
+                <For each={TIC_TAC_TOE_MODES}>
+                  {(opt) => (
+                    <button
+                      type="button"
+                      class={[
+                        "btn min-h-11 font-bold text-xs sm:text-sm touch-manipulation",
+                        opt.value === state().mode ? "btn-primary" : "btn-outline bg-base-100",
+                      ]}
+                      onClick={() => startNewGame(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  )}
+                </For>
               </div>
               <button
                 type="button"
@@ -637,6 +630,7 @@ export function TicTacToeView(props: {
           <Make1Keypad
             numbers={state().numbers}
             tokens={state().tokens}
+            basicOpsOnly={modeMeta().basicOpsOnly}
             disabled={outcome().isOver}
             onAddToken={handleAddToken}
             onBackspace={handleBackspace}
