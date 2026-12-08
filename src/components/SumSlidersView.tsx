@@ -429,7 +429,7 @@ export function SumSlidersView(props: {
                       isSelectedPinHere()
                         ? "bg-primary/15 border-primary text-primary font-extrabold"
                         : hasOtherPinHere()
-                          ? "bg-info/12 border-info/55 text-base-content font-bold"
+                          ? "bg-base-300/55 border-base-content/30 text-base-content font-bold"
                           : "bg-base-200/70 border-base-300 text-base-content hover:border-primary/50 font-bold",
                     ]}
                     onClick={() => handleTapTrack(num)}
