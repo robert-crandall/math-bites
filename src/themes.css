@@ -249,6 +249,23 @@
   --p-erc: oklch(16% 0.03 20);
 }
 
+/* Sum Sliders: Warm Charcoal & Amber */
+:root:has([data-game-play="sum_sliders"]),
+[data-game="sum_sliders"] {
+  --p-b1: oklch(22% 0.012 48);
+  --p-b2: oklch(16.5% 0.01 48);
+  --p-b3: oklch(30.5% 0.018 48);
+  --p-bc: oklch(94% 0.008 55);
+  --p-primary: oklch(78% 0.145 55);
+  --p-pc: oklch(17% 0.03 48);
+  --p-success: oklch(73% 0.145 150);
+  --p-suc: oklch(16% 0.03 150);
+  --p-warning: oklch(80% 0.13 80);
+  --p-wac: oklch(18% 0.03 80);
+  --p-error: oklch(70% 0.165 20);
+  --p-erc: oklch(16% 0.03 20);
+}
+
 :root[data-theme="dark"]:has([data-game-play]) {
   --color-base-100: var(--p-b1);
   --color-base-200: var(--p-b2);
