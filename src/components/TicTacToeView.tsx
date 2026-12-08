@@ -10,6 +10,8 @@ import {
   createNewTicTacToeGame,
   getTicTacToeOutcome,
   hasTicTacToeProgress,
+  hasTicTacToeTurnActivity,
+  LEGACY_TIC_TAC_TOE_STORAGE_KEY,
   loadTicTacToeSnapshot,
   passTicTacToeTurn,
   saveTicTacToeStateChecked,
@@ -17,6 +19,7 @@ import {
   TIC_TAC_TOE_RULES,
   TIC_TAC_TOE_STORAGE_KEY,
   type TicTacToeFeedback,
+  type TicTacToeMode,
   type TicTacToeState,
 } from "../lib/ticTacToe";
 import { Make1Keypad } from "./MathKeypad";
@@ -26,6 +29,19 @@ const BOARD_ROWS: readonly (readonly [number, number, number])[] = [
   [0, 1, 2],
   [3, 4, 5],
   [6, 7, 8],
+];
+
+const MODE_OPTIONS: readonly { value: TicTacToeMode; label: string; description: string }[] = [
+  {
+    value: "guaranteed",
+    label: "Guaranteed match",
+    description: "Every deal can make an open square",
+  },
+  {
+    value: "random",
+    label: "Match not guaranteed",
+    description: "Pure random 1–10 numbers",
+  },
 ];
 
 export function TicTacToeView(props: {
@@ -43,6 +59,7 @@ export function TicTacToeView(props: {
 
   const [state, setState] = createSignal<TicTacToeState>(initial);
   const [feedback, setFeedback] = createSignal<TicTacToeFeedback | null>(null);
+  const [showNewGamePicker, setShowNewGamePicker] = createSignal(false);
 
   let persistedRaw: string | null | undefined = initialSnap.raw;
   let poppedByHistory = false;
@@ -63,6 +80,7 @@ export function TicTacToeView(props: {
     notifyConflict = false,
   ) {
     dismissUndoToast();
+    setShowNewGamePicker(false);
     setFeedback(null);
     persistedRaw = syncedRaw;
     setState(syncedState ?? createNewTicTacToeGame(props.rng));
@@ -96,6 +114,7 @@ export function TicTacToeView(props: {
     undoToastId = toast.showToast(message, () => {
       undoToastId = null;
       if (disposed) return false;
+      setShowNewGamePicker(false);
       if (commitState(prev)) {
         setFeedback(null);
       }
@@ -117,18 +136,33 @@ export function TicTacToeView(props: {
       props.onBack();
     };
     const onStorage = (e: StorageEvent) => {
-      if (e.key !== null && e.key !== TIC_TAC_TOE_STORAGE_KEY) return;
+      if (
+        e.key !== null &&
+        e.key !== TIC_TAC_TOE_STORAGE_KEY &&
+        e.key !== LEGACY_TIC_TAC_TOE_STORAGE_KEY
+      ) {
+        return;
+      }
       if (!props.storage) clearMemoryTicTacToeFallback();
-      const synced = loadTicTacToeSnapshot(props.storage);
+      const synced = loadTicTacToeSnapshot(props.storage, {
+        allowLegacyFallback: e.key !== TIC_TAC_TOE_STORAGE_KEY,
+      });
       applyExternalSync(synced.state, synced.raw);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && showNewGamePicker()) {
+        setShowNewGamePicker(false);
+      }
     };
     window.addEventListener("popstate", onPopState);
     window.addEventListener("storage", onStorage);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       disposed = true;
       dismissUndoToast();
       window.removeEventListener("popstate", onPopState);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("keydown", onKeyDown);
     };
   });
 
@@ -146,8 +180,12 @@ export function TicTacToeView(props: {
   const remainingNumbers = createMemo(() =>
     countRemainingTicTacToeNumbers(state().numbers, state().tokens),
   );
+  const showFreshModeSwitcher = createMemo(
+    () => !hasTicTacToeTurnActivity(state()) && !outcome().isOver && !showNewGamePicker(),
+  );
 
   function handleAddToken(token: string) {
+    setShowNewGamePicker(false);
     const res = appendTicTacToeToken(state(), token);
     if (res.error) {
       setFeedback({ kind: "error", message: res.error });
@@ -159,6 +197,7 @@ export function TicTacToeView(props: {
   }
 
   function handleBackspace() {
+    setShowNewGamePicker(false);
     const next = backspaceTicTacToeToken(state());
     if (next !== state() && commitState(next)) {
       setFeedback(null);
@@ -166,6 +205,7 @@ export function TicTacToeView(props: {
   }
 
   function handleClear() {
+    setShowNewGamePicker(false);
     const next = clearTicTacToeTokens(state());
     if (next !== state() && commitState(next)) {
       setFeedback(null);
@@ -173,6 +213,7 @@ export function TicTacToeView(props: {
   }
 
   function handleSubmit() {
+    setShowNewGamePicker(false);
     const res = submitTicTacToeExpression(state(), props.rng);
     if (res.state !== state() && !commitState(res.state)) {
       return;
@@ -181,25 +222,35 @@ export function TicTacToeView(props: {
   }
 
   function handlePass() {
+    setShowNewGamePicker(false);
     const prev = state();
     const res = passTicTacToeTurn(prev, props.rng);
     if (res.state !== prev) {
       if (!commitState(res.state)) return;
-      showStateUndoToast(`Player ${prev.currentPlayer} passed`, prev);
+      const toastMsg = prev.passedOnce
+        ? "Both players passed - dealt fresh numbers"
+        : `Player ${prev.currentPlayer} passed (same numbers)`;
+      showStateUndoToast(toastMsg, prev);
     }
     setFeedback(res.feedback);
   }
 
-  function handleNewGame() {
+  function startNewGame(mode: TicTacToeMode) {
+    setShowNewGamePicker(false);
     const prev = state();
     const hadProgress = hasTicTacToeProgress(prev);
-    const fresh = createNewTicTacToeGame(props.rng);
+    const fresh = createNewTicTacToeGame(props.rng, mode);
     if (!commitState(fresh)) return;
     setFeedback(null);
 
     if (hadProgress) {
       showStateUndoToast("Started a new game", prev);
     }
+  }
+
+  function handleSelectFreshMode(mode: TicTacToeMode) {
+    if (mode === state().mode) return;
+    startNewGame(mode);
   }
 
   return (
@@ -217,12 +268,24 @@ export function TicTacToeView(props: {
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-bold text-sm truncate">Math Tic-Tac-Toe</span>
             <span class="badge badge-xs badge-soft badge-primary font-semibold">2P</span>
+            <span
+              class="badge badge-xs badge-ghost text-muted font-semibold"
+              aria-label={
+                state().mode === "guaranteed"
+                  ? "Mode: Guaranteed match"
+                  : "Mode: Match not guaranteed"
+              }
+            >
+              {state().mode === "guaranteed" ? "Guaranteed" : "Random"}
+            </span>
           </div>
 
           <button
             type="button"
+            aria-expanded={showNewGamePicker() ? "true" : "false"}
+            aria-controls="ttt-new-game-picker"
             class="btn btn-ghost btn-sm min-h-9 px-2 font-semibold text-muted hover:text-base-content touch-manipulation"
-            onClick={handleNewGame}
+            onClick={() => setShowNewGamePicker((open) => !open)}
           >
             New Game
           </button>
@@ -230,6 +293,50 @@ export function TicTacToeView(props: {
       </header>
 
       <main class="flex-1 mx-auto w-full max-w-lg px-3.5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex flex-col items-center gap-3">
+        <Show when={showNewGamePicker()}>
+          <section
+            id="ttt-new-game-picker"
+            class="w-full max-w-sm rounded-2xl border border-base-300 bg-base-100 p-3.5 flex flex-col gap-2.5 shadow-xs"
+            role="region"
+            aria-label="Start a new game"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold">Start a new game</h2>
+              <button
+                type="button"
+                class="btn btn-ghost btn-xs text-muted touch-manipulation"
+                onClick={() => setShowNewGamePicker(false)}
+              >
+                Cancel
+              </button>
+            </div>
+            <div class="flex flex-col gap-2">
+              <For each={MODE_OPTIONS}>
+                {(opt) => (
+                  <button
+                    type="button"
+                    class={[
+                      "btn h-auto min-h-11 py-2 px-3 w-full flex flex-col items-start gap-0.5 text-left touch-manipulation",
+                      opt.value === "guaranteed" ? "btn-primary" : "btn-outline bg-base-100",
+                    ]}
+                    onClick={() => startNewGame(opt.value)}
+                  >
+                    <span class="font-bold text-sm leading-tight">{opt.label}</span>
+                    <span
+                      class={[
+                        "text-xs font-normal leading-snug",
+                        opt.value === "guaranteed" ? "opacity-85" : "text-muted",
+                      ]}
+                    >
+                      {opt.description}
+                    </span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </section>
+        </Show>
+
         <details class="w-full max-w-sm rounded-xl border border-base-300 bg-base-100 px-3 py-1.5 text-xs">
           <summary class="cursor-pointer font-medium text-muted select-none list-none flex items-center justify-between">
             <span>How to play Math Tic-Tac-Toe</span>
@@ -239,6 +346,36 @@ export function TicTacToeView(props: {
             <For each={TIC_TAC_TOE_RULES}>{(rule) => <li>{rule}</li>}</For>
           </ul>
         </details>
+
+        <Show when={showFreshModeSwitcher()}>
+          <div
+            class="w-full max-w-sm grid grid-cols-2 gap-1.5 bg-base-200 p-1 rounded-xl"
+            role="radiogroup"
+            aria-label="New game mode"
+          >
+            <For each={MODE_OPTIONS}>
+              {(opt) => {
+                const active = () => state().mode === opt.value;
+                return (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={active() ? "true" : "false"}
+                    class={[
+                      "btn btn-sm border-0 min-h-11 sm:min-h-9 px-2 text-xs touch-manipulation",
+                      active()
+                        ? "bg-base-100 text-base-content shadow-xs font-semibold"
+                        : "bg-transparent text-muted hover:text-base-content",
+                    ]}
+                    onClick={() => handleSelectFreshMode(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              }}
+            </For>
+          </div>
+        </Show>
 
         <Show
           when={outcome().isOver}
@@ -270,7 +407,14 @@ export function TicTacToeView(props: {
                     Player {state().currentPlayer}&apos;s turn
                   </span>
                 </div>
-                <span class="text-xs text-muted">Make 1–9</span>
+                <span
+                  class={[
+                    "text-xs",
+                    state().passedOnce ? "font-semibold text-base-content" : "text-muted",
+                  ]}
+                >
+                  {state().passedOnce ? "Same hand · pass to re-roll" : "Make 1–9"}
+                </span>
               </div>
               <Show when={state().lastMove}>
                 {(note) => <p class="text-xs text-muted truncate">{note()}</p>}
@@ -296,17 +440,26 @@ export function TicTacToeView(props: {
                 {(note) => <p class="text-xs text-muted">{note()}</p>}
               </Show>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-col gap-2">
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  class="btn btn-primary min-h-11 font-bold text-xs sm:text-sm touch-manipulation"
+                  onClick={() => startNewGame("guaranteed")}
+                >
+                  Guaranteed match
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline min-h-11 font-semibold text-xs sm:text-sm bg-base-100 touch-manipulation"
+                  onClick={() => startNewGame("random")}
+                >
+                  Match not guaranteed
+                </button>
+              </div>
               <button
                 type="button"
-                class="btn btn-primary flex-1 font-bold touch-manipulation"
-                onClick={handleNewGame}
-              >
-                Play Again
-              </button>
-              <button
-                type="button"
-                class="btn btn-outline touch-manipulation"
+                class="btn btn-ghost btn-sm min-h-9 text-muted touch-manipulation"
                 onClick={handleBackClick}
               >
                 Home

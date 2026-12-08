@@ -16,6 +16,7 @@ import {
 import {
   clearMemoryTicTacToeFallback,
   hasResumableTicTacToe,
+  LEGACY_TIC_TAC_TOE_STORAGE_KEY,
   TIC_TAC_TOE_STORAGE_KEY,
 } from "../lib/ticTacToe";
 import { GamePlayView } from "./GamePlayView";
@@ -92,7 +93,11 @@ function AppShellContent(props: { store: LocalProgressStore }) {
         setDifficultyState(loadSavedDifficulty());
         if (e.key !== null) return;
       }
-      if (e.key === null || e.key === TIC_TAC_TOE_STORAGE_KEY) {
+      if (
+        e.key === null ||
+        e.key === TIC_TAC_TOE_STORAGE_KEY ||
+        e.key === LEGACY_TIC_TAC_TOE_STORAGE_KEY
+      ) {
         clearMemoryTicTacToeFallback();
         setResumableTicTacToe(hasResumableTicTacToe());
         if (e.key !== null) return;

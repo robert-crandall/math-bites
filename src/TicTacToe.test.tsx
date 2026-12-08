@@ -7,6 +7,7 @@ import { ToastProvider } from "./components/UndoToast";
 import { createProgressStore } from "./lib/storage";
 import {
   clearMemoryTicTacToeFallback,
+  LEGACY_TIC_TAC_TOE_STORAGE_KEY,
   saveTicTacToeState,
   TIC_TAC_TOE_STORAGE_KEY,
   type TicTacToeCell,
@@ -141,12 +142,15 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(host.textContent).toContain("square 6 is already claimed by X");
     expect(host.textContent).toContain("Player O's turn");
 
-    // Player O passes turn -> switches back to X with fresh numbers [1, 1, 2, 3], with Undo toast
+    // Player O passes turn -> Player X gets the EXACT SAME numbers [1, 2, 5, 8], with Undo toast
     tapButtonByText(host, "Pass Turn");
     expect(host.textContent).toContain("Player X's turn");
     expect(host.textContent).toContain("Player O passed");
-    const num1Btns = host.querySelectorAll('button[aria-label="Number 1"]');
-    expect(num1Btns).toHaveLength(2);
+    expect(host.textContent).toContain("Same hand · pass to re-roll");
+    const sharedLabels = Array.from(host.querySelectorAll('button[aria-label^="Number "]')).map(
+      (b) => b.getAttribute("aria-label"),
+    );
+    expect(sharedLabels).toEqual(["Number 1", "Number 2", "Number 5", "Number 8"]);
 
     // Undo restores Player O's turn and draft expression
     tapButtonByText(host, "Undo");
@@ -154,16 +158,39 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(host.querySelector('[aria-label="Current expression"]')?.textContent).toContain(
       "8 − 5 + 2 + 1",
     );
+
+    // Player O passes again -> X gets same hand; then X ALSO passes -> O gets fresh [1, 1, 2, 3]
+    tapButtonByText(host, "Pass Turn");
+    expect(host.textContent).toContain("Player X's turn");
+    expect(host.textContent).toContain("Same hand · pass to re-roll");
+
+    tapButtonByText(host, "Pass Turn");
+    expect(host.textContent).toContain("Player O's turn");
+    expect(host.textContent).toContain("Both players passed");
+    expect(host.textContent).not.toContain("Same hand · pass to re-roll");
+    const num1Btns = host.querySelectorAll('button[aria-label="Number 1"]');
+    expect(num1Btns).toHaveLength(2);
+
+    // Undo after second pass restores Player X's turn with the shared hand and Same hand indicator
+    tapButtonByText(host, "Undo");
+    expect(host.textContent).toContain("Player X's turn");
+    expect(host.textContent).toContain("Same hand · pass to re-roll");
+    const restoredShared = Array.from(host.querySelectorAll('button[aria-label^="Number "]')).map(
+      (b) => b.getAttribute("aria-label"),
+    );
+    expect(restoredShared).toEqual(["Number 1", "Number 2", "Number 5", "Number 8"]);
   });
 
-  it("shows winner banner, highlights winning line, and supports New Game with safe Undo", () => {
+  it("shows winner banner, highlights winning line, and offers both new-game modes with safe Undo", () => {
     const preWin: TicTacToeState = {
-      v: 1,
+      v: 2,
       board: ["X", "X", null, "O", "O", null, null, null, null] as TicTacToeCell[],
       currentPlayer: "X",
       numbers: [1, 1, 1, 6],
       tokens: [],
       lastMove: "Player O claimed 5 with 5",
+      mode: "guaranteed",
+      passedOnce: false,
     };
     saveTicTacToeState(preWin);
 
@@ -204,24 +231,127 @@ describe("Math Tic-Tac-Toe UI", () => {
     const otherCell = host.querySelector('[aria-label="Square 4, claimed by O"]') as HTMLElement;
     expect(otherCell.className).toContain("opacity-55");
 
-    // Start a new game -> shows Undo toast
-    tapButtonByText(host, "Play Again");
+    // Start a new game in Match not guaranteed mode -> shows Undo toast and sets Random mode
+    tapButtonByText(host, "Match not guaranteed");
     expect(host.textContent).toContain("Player X's turn");
     expect(host.textContent).toContain("Started a new game");
+    expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="Square 1, open"]')).not.toBeNull();
 
-    // Undo restores the previous completed match
+    // Undo restores the previous completed match and its mode
     tapButtonByText(host, "Undo");
     expect(host.textContent).toContain("Player X wins!");
+    expect(host.querySelector('[aria-label="Mode: Guaranteed match"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="Square 3, claimed by X"]')).not.toBeNull();
 
-    // Start a new game again, then make a tap -> Undo toast must be dismissed
-    tapButtonByText(host, "Play Again");
+    // Start a new game in Guaranteed match mode, then make a tap -> Undo toast must be dismissed
+    tapButtonByText(host, "Guaranteed match");
     expect(host.textContent).toContain("Started a new game");
+    expect(host.querySelector('[aria-label="Mode: Guaranteed match"]')).not.toBeNull();
     const firstNum = host.querySelector('button[aria-label^="Number "]') as HTMLButtonElement;
     firstNum.click();
     flush();
     expect(host.textContent).not.toContain("Started a new game");
+  });
+
+  it("supports fresh-board mode switching without hiding on draft edits and inline New Game picker with clean dismissal", () => {
+    let rngCalls = 0;
+    const baseRng = seqRng([
+      0.1, 0.2, 0.3, 0.8,
+      0.0, 0.0, 0.0, 0.0,
+      0.2, 0.3, 0.4, 0.5,
+    ]);
+    const trackedRng = () => {
+      rngCalls += 1;
+      return baseRng();
+    };
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    dispose = render(
+      () => (
+        <ToastProvider>
+          <TicTacToeView onBack={() => {}} rng={trackedRng} />
+        </ToastProvider>
+      ),
+      host,
+    );
+    flush();
+
+    // Fresh board shows 2-option segmented radiogroup defaulting to Guaranteed match.
+    const modeGroup = () => host.querySelector('[role="radiogroup"][aria-label="New game mode"]');
+    expect(modeGroup()).not.toBeNull();
+    const guaranteedRadio = () =>
+      Array.from(modeGroup()!.querySelectorAll('[role="radio"]')).find(
+        (b) => b.textContent?.trim() === "Guaranteed match",
+      ) as HTMLButtonElement;
+    const randomRadio = () =>
+      Array.from(modeGroup()!.querySelectorAll('[role="radio"]')).find(
+        (b) => b.textContent?.trim() === "Match not guaranteed",
+      ) as HTMLButtonElement;
+
+    expect(guaranteedRadio().getAttribute("aria-checked")).toBe("true");
+    expect(randomRadio().getAttribute("aria-checked")).toBe("false");
+
+    // Typing and clearing a token on Turn 1 does NOT hide the mode switcher (prevents layout jump).
+    tapButtonByAria(host, "Number 9");
+    expect(modeGroup()).not.toBeNull();
+    tapButtonByAria(host, "Clear expression");
+    expect(modeGroup()).not.toBeNull();
+
+    // Switching to Match not guaranteed re-deals immediately in random mode.
+    randomRadio().click();
+    flush();
+    expect(randomRadio().getAttribute("aria-checked")).toBe("true");
+    expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
+    expect(host.querySelectorAll('button[aria-label="Number 1"]')).toHaveLength(4);
+
+    // Passing Turn 1 hides the fresh-board mode switcher.
+    tapButtonByText(host, "Pass Turn");
+    expect(modeGroup()).toBeNull();
+
+    // Opening and canceling the inline New Game picker performs zero storage writes and zero RNG calls.
+    const callsBeforePicker = rngCalls;
+    const rawBeforePicker = window.localStorage.getItem(TIC_TAC_TOE_STORAGE_KEY);
+    tapButtonByText(host, "New Game");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
+    expect(rngCalls).toBe(callsBeforePicker);
+    expect(window.localStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)).toBe(rawBeforePicker);
+
+    tapButtonByText(host, "Cancel");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).toBeNull();
+    expect(rngCalls).toBe(callsBeforePicker);
+    expect(window.localStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)).toBe(rawBeforePicker);
+
+    // Escape closes the picker; rejected gameplay action (incomplete Claim Square) also closes the picker.
+    tapButtonByText(host, "New Game");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    flush();
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).toBeNull();
+
+    tapButtonByAria(host, "Number 1");
+    tapButtonByText(host, "New Game");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
+    tapButtonByText(host, "Claim Square");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).toBeNull();
+    expect(host.textContent).toContain("missing:");
+
+    // Selecting Guaranteed match from picker starts fresh game with Undo restoring previous random game.
+    tapButtonByText(host, "New Game");
+    const picker = host.querySelector('[role="region"][aria-label="Start a new game"]')!;
+    const pickGuaranteed = Array.from(picker.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Guaranteed match"),
+    ) as HTMLButtonElement;
+    pickGuaranteed.click();
+    flush();
+
+    expect(host.querySelector('[aria-label="Mode: Guaranteed match"]')).not.toBeNull();
+    expect(host.textContent).toContain("Started a new game");
+
+    tapButtonByText(host, "Undo");
+    expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
+    expect(host.textContent).toContain("Same hand · pass to re-roll");
   });
 
   it("launches from AppShell Home, preserves initial deal on reopen, shows Resume after progress, and handles Back/popstate", () => {
@@ -259,6 +389,29 @@ describe("Math Tic-Tac-Toe UI", () => {
     );
     expect(reopenedLabels).toEqual(dealtLabels);
 
+    // Switch mode on fresh board without progress -> leaving Home does not show Resume, reopening keeps chosen mode
+    const randomRadio = Array.from(host.querySelectorAll('[role="radio"]')).find(
+      (b) => b.textContent?.trim() === "Match not guaranteed",
+    ) as HTMLButtonElement;
+    randomRadio.click();
+    flush();
+    const randomDealLabels = Array.from(host.querySelectorAll('button[aria-label^="Number "]')).map(
+      (b) => b.getAttribute("aria-label"),
+    );
+
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    flush();
+    expect(homeCard().textContent).toContain("2 Players");
+
+    homeCard().click();
+    flush();
+    expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
+    expect(
+      Array.from(host.querySelectorAll('button[aria-label^="Number "]')).map((b) =>
+        b.getAttribute("aria-label"),
+      ),
+    ).toEqual(randomDealLabels);
+
     // Make a draft edit and return via popstate -> Home now shows Resume badge
     (host.querySelector('button[aria-label^="Number "]') as HTMLButtonElement).click();
     flush();
@@ -274,12 +427,14 @@ describe("Math Tic-Tac-Toe UI", () => {
 
   it("starts a fresh game when reopening after a finished match and falls back to memory when localStorage throws", () => {
     const finished: TicTacToeState = {
-      v: 1,
+      v: 2,
       board: ["X", "X", "X", "O", "O", null, null, null, null] as TicTacToeCell[],
       currentPlayer: "X",
       numbers: [1, 2, 3, 4],
       tokens: [],
       lastMove: "Player X claimed 3 with 4 + 2 − 3",
+      mode: "guaranteed",
+      passedOnce: false,
     };
     saveTicTacToeState(finished);
 
@@ -340,17 +495,22 @@ describe("Math Tic-Tac-Toe UI", () => {
 
     // Another tab saves a newer claim before this tab receives its storage event.
     const tabBClaim: TicTacToeState = {
-      v: 1,
+      v: 2,
       board: ["X", null, null, null, null, null, null, null, null],
       currentPlayer: "O",
       numbers: [1, 2, 5, 8],
       tokens: [],
       lastMove: "Player X claimed 1 with 9 − 4 − 3 − 1",
+      mode: "guaranteed",
+      passedOnce: false,
     };
     saveTicTacToeState(tabBClaim);
 
-    // Token edit in this tab must NOT overwrite Tab B's claim; it reloads Tab B's match.
+    // Open New Game picker, then trigger CAS conflict on token edit -> picker dismisses and reloads Tab B's match.
+    tapButtonByText(host, "New Game");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
     tapButtonByAria(host, "Number 9");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).toBeNull();
     expect(JSON.parse(window.localStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)!)).toEqual(tabBClaim);
     expect(host.querySelector('[aria-label="Square 1, claimed by X"]')).not.toBeNull();
     expect(host.textContent).toContain("Player O's turn");
@@ -377,9 +537,22 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(host.textContent).toContain("Synced latest progress from another tab");
     expect(host.textContent).not.toContain("Could not undo last action.");
 
-    // Pass again to arm Undo, then another tab removes storage and fires storage event.
+    // Pass again to arm Undo and open New Game picker, then another tab removes v2 storage while a stale v1 key exists.
     tapButtonByText(host, "Pass Turn");
     expect(host.textContent).toContain("Player X passed");
+    tapButtonByText(host, "New Game");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
+    window.localStorage.setItem(
+      LEGACY_TIC_TAC_TOE_STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        board: ["O", null, null, null, null, null, null, null, null],
+        currentPlayer: "X",
+        numbers: [1, 2, 3, 4],
+        tokens: [],
+        lastMove: "Legacy",
+      }),
+    );
     window.localStorage.removeItem(TIC_TAC_TOE_STORAGE_KEY);
     window.dispatchEvent(
       new StorageEvent("storage", {
@@ -389,8 +562,9 @@ describe("Math Tic-Tac-Toe UI", () => {
     );
     flush();
 
-    // Undo toast is dismissed, board is cleared, and deleted storage stays empty.
+    // Undo toast and picker are dismissed, board is cleared (not resurrected from v1), and deleted v2 storage stays empty.
     expect(host.textContent).not.toContain("Player X passed");
+    expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).toBeNull();
     expect(host.querySelector('[aria-label="Square 1, open"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="Square 2, open"]')).not.toBeNull();
     expect(window.localStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)).toBeNull();
