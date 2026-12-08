@@ -8,7 +8,7 @@ It runs as a pure TypeScript static web app (Solid `2.0` + Tailwind `4` + DaisyU
 
 ## The Games
 
-There are 8 games right now. Puzzles live as checked-in per-game JSON files under [`puzzles/`](puzzles/) (**208 curated puzzles**, 26 per game across easy, medium, and hard) and are designed to scale to thousands per game via per-game lazy-loaded Vite chunks.
+There are 8 solo puzzle games (plus 2-player Math Tic-Tac-Toe) right now. Puzzles live as checked-in per-game JSON files under [`puzzles/`](puzzles/) (**208 curated puzzles**, 26 per game across easy, medium, and hard) and are designed to scale to thousands per game via per-game lazy-loaded Vite chunks.
 
 <table>
   <tr>
@@ -63,6 +63,7 @@ There are 8 games right now. Puzzles live as checked-in per-game JSON files unde
 - **Mini Sudoku** - Quick 4×4 (`2×2` boxes) and 6×6 (`2×3` boxes) rounds (with pencil notes).
 - **Digits** - NYTimes-style number combiner: merge any subset of 6 numbers step by step with `+`, `-`, `*`, and `/` (positive whole numbers, exact division only) to hit the target, with one-tap step undo.
 - **Make 1** - Family game: build an expression using every starting number (`1-10`, 4 numbers on easy/medium and 5 on hard) once to equal `1` using `+`, `-`, `*`, `/`, `( )`, integer exponents (`^`), exact rational square roots (`√`), and factorials (`!`).
+- **Math Tic-Tac-Toe (2-Player Pass & Play)** - Classic 3×3 board representing squares `1-9`: each turn deals 4 fresh random numbers (`1-10`) and players submit a Make 1-rules expression evaluating to an open square (`1-9`) to claim it (with Pass Turn and automatic local persistence).
 
 ## Adding & Validating Puzzles (LLM Workflow)
 

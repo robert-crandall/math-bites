@@ -158,6 +158,31 @@ export function formatMathSymbol(token: string): string {
   }
 }
 
+export function formatTokenSequence(tokens: readonly string[]): string {
+  let out = "";
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    const prev = i > 0 ? tokens[i - 1] : null;
+    const sym = formatMathSymbol(tok);
+
+    if (out.length === 0) {
+      out += sym;
+      continue;
+    }
+
+    const noSpaceBefore = tok === ")" || tok === "!";
+    const noSpaceAfterPrev = prev === "(" || prev === "sqrt";
+    const tightCaret = tok === "^" || prev === "^";
+
+    if (noSpaceBefore || noSpaceAfterPrev || tightCaret) {
+      out += sym;
+    } else {
+      out += ` ${sym}`;
+    }
+  }
+  return out;
+}
+
 export function formatEquationDisplay(eq: string): string {
   return eq
     .replaceAll("sqrt", "√")
