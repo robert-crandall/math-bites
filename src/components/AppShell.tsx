@@ -19,6 +19,11 @@ import {
   hasResumableConnectFour,
 } from "../lib/connectFour";
 import {
+  clearMemoryMathBumpFallback,
+  hasResumableMathBump,
+  MATH_BUMP_STORAGE_KEY,
+} from "../lib/mathBump";
+import {
   clearMemorySumSlidersFallback,
   hasResumableSumSliders,
   SUM_SLIDERS_STORAGE_KEY,
@@ -30,6 +35,7 @@ import {
 } from "../lib/ticTacToe";
 import { ConnectFourView } from "./ConnectFourView";
 import { GamePlayView } from "./GamePlayView";
+import { MathBumpView } from "./MathBumpView";
 import { QuickPlayHome } from "./QuickPlayHome";
 import { SumSlidersView } from "./SumSlidersView";
 import { ThemePicker } from "./ThemePicker";
@@ -59,13 +65,16 @@ function loadSavedDifficulty(): Difficulty | null {
 function AppShellContent(props: { store: LocalProgressStore }) {
   const toast = useToast();
   const catalog = getCatalogIndex();
-  const [view, setView] = createSignal<"home" | "play" | "tic_tac_toe" | "sum_sliders" | "connect_four">("home");
+  const [view, setView] = createSignal<
+    "home" | "play" | "tic_tac_toe" | "sum_sliders" | "connect_four" | "math_bump"
+  >("home");
   const [overview, setOverview] = createSignal<OverviewResponse>(
     props.store.getOverview(catalog, localDateISO()),
   );
   const [resumableTicTacToe, setResumableTicTacToe] = createSignal(hasResumableTicTacToe());
   const [resumableSumSliders, setResumableSumSliders] = createSignal(hasResumableSumSliders());
   const [resumableConnectFour, setResumableConnectFour] = createSignal(hasResumableConnectFour());
+  const [resumableMathBump, setResumableMathBump] = createSignal(hasResumableMathBump());
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [storageWarning, setStorageWarning] = createSignal(props.store.isMemoryOnly());
   const [difficulty, setDifficultyState] = createSignal<Difficulty | null>(loadSavedDifficulty());
@@ -86,6 +95,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
     setResumableTicTacToe(hasResumableTicTacToe());
     setResumableSumSliders(hasResumableSumSliders());
     setResumableConnectFour(hasResumableConnectFour());
+    setResumableMathBump(hasResumableMathBump());
     syncStorageWarning();
   }
 
@@ -121,6 +131,11 @@ function AppShellContent(props: { store: LocalProgressStore }) {
       if (e.key === null || e.key === CONNECT_FOUR_STORAGE_KEY) {
         clearMemoryConnectFourFallback();
         setResumableConnectFour(hasResumableConnectFour());
+        if (e.key !== null) return;
+      }
+      if (e.key === null || e.key === MATH_BUMP_STORAGE_KEY) {
+        clearMemoryMathBumpFallback();
+        setResumableMathBump(hasResumableMathBump());
         if (e.key !== null) return;
       }
       if (e.key !== null && !e.key.startsWith(PROGRESS_KEY_PREFIX)) return;
@@ -252,11 +267,13 @@ function AppShellContent(props: { store: LocalProgressStore }) {
                 hasResumableTicTacToe={resumableTicTacToe()}
                 hasResumableSumSliders={resumableSumSliders()}
                 hasResumableConnectFour={resumableConnectFour()}
+                hasResumableMathBump={resumableMathBump()}
                 onSelectDifficulty={setDifficulty}
                 onPlayNext={(gt) => void launchNext(gt)}
                 onPlayTicTacToe={() => setView("tic_tac_toe")}
                 onPlaySumSliders={() => setView("sum_sliders")}
                 onPlayConnectFour={() => setView("connect_four")}
+                onPlayMathBump={() => setView("math_bump")}
                 onResume={(id) => void openPuzzleById(id)}
                 onReload={() => window.location.reload()}
               />
@@ -278,6 +295,12 @@ function AppShellContent(props: { store: LocalProgressStore }) {
         </Match>
         <Match when={view() === "connect_four"}>
           <ConnectFourView
+            onBack={returnHome}
+            onStorageError={() => setStorageWarning(true)}
+          />
+        </Match>
+        <Match when={view() === "math_bump"}>
+          <MathBumpView
             onBack={returnHome}
             onStorageError={() => setStorageWarning(true)}
           />
