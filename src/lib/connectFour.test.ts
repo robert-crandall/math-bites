@@ -115,6 +115,22 @@ describe("Math Connect Four engine", () => {
     expect(wDivZero.ok).toBe(false);
     if (!wDivZero.ok) expect(wDivZero.error).toContain("Division by zero");
 
+    const wStrayParen = evaluateConnectFourTokens([1, 2, 3], ["1", "+", "2", "+", "3", ")"], "wild");
+    expect(wStrayParen.ok).toBe(false);
+    if (!wStrayParen.ok) expect(wStrayParen.error).toBe("Unexpected ')'.");
+
+    const wExtraClose = evaluateConnectFourTokens(
+      [1, 2, 3],
+      ["(", "1", "+", "2", ")", ")", "+", "3"],
+      "wild",
+    );
+    expect(wExtraClose.ok).toBe(false);
+    if (!wExtraClose.ok) expect(wExtraClose.error).toBe("Unexpected ')'.");
+
+    const adjacentNums = evaluateConnectFourTokens([1, 2, 3], ["1", "2", "+", "3"], "wild");
+    expect(adjacentNums.ok).toBe(false);
+    if (!adjacentNums.ok) expect(adjacentNums.error).toBe("Put an operator between numbers.");
+
     const unaryMinus = evaluateConnectFourTokens([2, 3, 4], ["-", "2", "+", "3", "+", "4"], "classic");
     expect(unaryMinus.ok).toBe(false);
     if (!unaryMinus.ok) expect(unaryMinus.error).toContain("Unary minus");
@@ -257,26 +273,91 @@ describe("Math Connect Four engine", () => {
     expect(drawOut.isOver).toBe(true);
   });
 
-  it("guarantees a reachable open column in Junior and Classic for every single last-open column, while Wild deals pure random hands", () => {
+  it("guarantees a submittable open column in Junior and Classic for every single last-open column, while Wild deals pure random hands", () => {
     const stuckRng = () => 0.99; // always tries [6, 6, 6]
+    const ops = ["+", "-"] as const;
+    const perms3: readonly (readonly [number, number, number])[] = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+
+    function findSubmittableTokens(
+      numbers: readonly number[],
+      board: readonly ConnectFourCell[],
+      mode: "junior" | "classic",
+    ): string[] | null {
+      const candidates: string[][] = [];
+      if (mode === "junior") {
+        for (let i = 0; i < 3; i += 1) {
+          for (let j = 0; j < 3; j += 1) {
+            if (i === j) continue;
+            for (const op of ops) {
+              candidates.push([String(numbers[i]), op, String(numbers[j])]);
+            }
+          }
+        }
+      } else {
+        for (const [i, j, k] of perms3) {
+          for (const op1 of ops) {
+            for (const op2 of ops) {
+              candidates.push([String(numbers[i]), op1, String(numbers[j]), op2, String(numbers[k])]);
+            }
+          }
+        }
+      }
+      for (const tokens of candidates) {
+        const res = submitConnectFourExpression(
+          {
+            v: 1,
+            mode,
+            board: [...board],
+            currentPlayer: "P1",
+            numbers: [...numbers],
+            tokens,
+            lastMove: null,
+            lastDropIndex: null,
+            passedOnce: false,
+          },
+          stuckRng,
+        );
+        if (res.feedback.kind === "dropped") return tokens;
+      }
+      return null;
+    }
+
+    const safeFillPattern: readonly ("P1" | "P2")[][] = [
+      ["P1", "P1", "P2", "P1", "P1", "P2", "P1"],
+      ["P2", "P2", "P1", "P2", "P2", "P1", "P2"],
+      ["P1", "P1", "P2", "P1", "P1", "P2", "P1"],
+      ["P2", "P2", "P1", "P2", "P2", "P1", "P2"],
+      ["P1", "P1", "P2", "P1", "P1", "P2", "P1"],
+      ["P2", "P2", "P1", "P2", "P2", "P1", "P2"],
+    ];
 
     for (let openCol = 0; openCol < CONNECT_FOUR_COLS; openCol += 1) {
       const board = emptyBoard();
       for (let col = 0; col < CONNECT_FOUR_COLS; col += 1) {
         if (col === openCol) continue;
         for (let r = 0; r < CONNECT_FOUR_ROWS; r += 1) {
-          board[connectFourCellIndex(r, col)] = (r + col) % 2 === 0 ? "P1" : "P2";
+          board[connectFourCellIndex(r, col)] = safeFillPattern[r][col];
         }
       }
+      expect(getConnectFourOutcome(board).isOver).toBe(false);
 
       const juniorHand = dealConnectFourNumbers(stuckRng, { mode: "junior", board });
       expect(canMakeAnyConnectFourColumn(juniorHand, board, "junior")).toBe(true);
+      expect(findSubmittableTokens(juniorHand, board, "junior")).not.toBeNull();
 
       const classicHand = dealConnectFourNumbers(stuckRng, { mode: "classic", board });
       expect(canMakeAnyConnectFourColumn(classicHand, board, "classic")).toBe(true);
+      expect(findSubmittableTokens(classicHand, board, "classic")).not.toBeNull();
     }
 
-    // Wild uses pure random deals: [6, 6, 6] cannot hit col 4 (6+6+6=18, 6+6-6=6, 6/6+6=7, 6-6/6=5, (6+6)/6=2, etc.)
+    // Wild uses pure random deals without re-rolling even when only col 4 is open
     const onlyCol4Open = emptyBoard();
     for (let col = 0; col < CONNECT_FOUR_COLS; col += 1) {
       if (col === 3) continue;
@@ -286,7 +367,6 @@ describe("Math Connect Four engine", () => {
     }
     const wildHand = dealConnectFourNumbers(stuckRng, { mode: "wild", board: onlyCol4Open });
     expect(wildHand).toEqual([6, 6, 6]);
-    expect(canMakeAnyConnectFourColumn(wildHand, onlyCol4Open, "wild")).toBe(false);
   });
 
   it("implements shared-hand pass and double-pass re-roll, and edits draft tokens cleanly", () => {

@@ -184,7 +184,7 @@ const PERMS_3: readonly (readonly [number, number, number])[] = [
 
 export function getReachableConnectFourColumnMask(
   numbers: readonly number[],
-  mode: ConnectFourMode,
+  mode: "junior" | "classic",
 ): number {
   if (numbers.length !== CONNECT_FOUR_NUMBER_COUNT) return 0;
 
@@ -200,58 +200,15 @@ export function getReachableConnectFourColumnMask(
     return mask;
   }
 
-  if (mode === "classic") {
-    let mask = 0;
-    for (const [i, j, k] of PERMS_3) {
-      const a = numbers[i];
-      const b = numbers[j];
-      const c = numbers[k];
-      mask = addColumnBit(mask, a + b + c);
-      mask = addColumnBit(mask, a + b - c);
-      mask = addColumnBit(mask, a - b + c);
-      mask = addColumnBit(mask, a - b - c);
-    }
-    return mask;
-  }
-
-  // Wild: all 3 tiles with +, -, *, /, ( )
-  const fullMask = (1 << CONNECT_FOUR_NUMBER_COUNT) - 1;
-  const dp: Map<string, Rat>[] = Array.from({ length: fullMask + 1 }, () => new Map());
-  for (let i = 0; i < CONNECT_FOUR_NUMBER_COUNT; i += 1) {
-    const val = Rat.fromInt(numbers[i]);
-    dp[1 << i].set(`${val.num}/${val.den}`, val);
-  }
-  for (let subset = 1; subset <= fullMask; subset += 1) {
-    if ((subset & (subset - 1)) === 0) continue;
-    const targetMap = dp[subset];
-    for (let left = (subset - 1) & subset; left > 0; left = (left - 1) & subset) {
-      const right = subset ^ left;
-      const doCommutative = left < right;
-      for (const a of dp[left].values()) {
-        for (const b of dp[right].values()) {
-          if (doCommutative) {
-            const sum = a.add(b);
-            if (sum.ok) targetMap.set(`${sum.value.num}/${sum.value.den}`, sum.value);
-            const prod = a.mul(b);
-            if (prod.ok) targetMap.set(`${prod.value.num}/${prod.value.den}`, prod.value);
-          }
-          const diff = a.sub(b);
-          if (diff.ok) targetMap.set(`${diff.value.num}/${diff.value.den}`, diff.value);
-          if (b.num !== 0n) {
-            const quot = a.div(b);
-            if (quot.ok) targetMap.set(`${quot.value.num}/${quot.value.den}`, quot.value);
-          }
-        }
-      }
-    }
-  }
-
   let mask = 0;
-  const fullMap = dp[fullMask];
-  for (let col = 1; col <= CONNECT_FOUR_COLS; col += 1) {
-    if (fullMap.has(`${col}/1`)) {
-      mask |= 1 << (col - 1);
-    }
+  for (const [i, j, k] of PERMS_3) {
+    const a = numbers[i];
+    const b = numbers[j];
+    const c = numbers[k];
+    mask = addColumnBit(mask, a + b + c);
+    mask = addColumnBit(mask, a + b - c);
+    mask = addColumnBit(mask, a - b + c);
+    mask = addColumnBit(mask, a - b - c);
   }
   return mask;
 }
@@ -259,7 +216,7 @@ export function getReachableConnectFourColumnMask(
 export function canMakeAnyConnectFourColumn(
   numbers: readonly number[],
   board: readonly ConnectFourCell[],
-  mode: ConnectFourMode,
+  mode: "junior" | "classic",
 ): boolean {
   const open = openColumnMask(board);
   if (open === 0) return false;
@@ -272,7 +229,7 @@ export function dealConnectFourNumbers(
 ): number[] {
   if (
     !options ||
-    !connectFourModeMeta(options.mode).guaranteedMatch ||
+    options.mode === "wild" ||
     openColumnMask(options.board) === 0
   ) {
     return drawUniformConnectFourNumbers(rng);
@@ -567,6 +524,9 @@ export function evaluateConnectFourTokens(
   const val = parser.parseExpr();
   if (!val.ok) return val;
   if (parser.pos !== parsed.length) {
+    if (parsed[parser.pos]?.kind === ")") {
+      return { ok: false, error: "Unexpected ')'." };
+    }
     return { ok: false, error: "Put an operator between numbers." };
   }
   return val;
