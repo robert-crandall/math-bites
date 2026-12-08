@@ -14,8 +14,10 @@ export function QuickPlayHome(props: {
   error: string | null;
   difficulty: Difficulty | null;
   launching: boolean;
+  hasResumableTicTacToe: boolean;
   onSelectDifficulty: (diff: Difficulty | null) => void;
   onPlayNext: (gameType?: GameType) => void;
+  onPlayTicTacToe: () => void;
   onResume: (puzzleId: string) => void;
   onReload: () => void;
 }) {
@@ -182,6 +184,44 @@ export function QuickPlayHome(props: {
               );
             }}
           </For>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-2.5" aria-label="Pass and play">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-muted px-0.5">
+          Pass &amp; Play
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={props.launching}
+            data-game="tic_tac_toe"
+            class="card card-border bg-base-100 text-left p-3.5 flex flex-col justify-between gap-3 transition-colors touch-manipulation cursor-pointer hover:border-primary/50 hover:bg-base-100/80"
+            onClick={() => props.onPlayTicTacToe()}
+          >
+            <div class="flex items-start justify-between gap-2">
+              <span
+                class="inline-flex size-9 items-center justify-center rounded-xl bg-primary/12 text-primary font-mono font-extrabold text-base shrink-0"
+                aria-hidden="true"
+              >
+                #
+              </span>
+              <span
+                class={[
+                  "badge badge-sm font-semibold",
+                  props.hasResumableTicTacToe ? "badge-soft badge-primary" : "badge-ghost",
+                ]}
+              >
+                {props.hasResumableTicTacToe ? "Resume" : "2 Players"}
+              </span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-bold text-sm leading-snug">Math Tic-Tac-Toe</span>
+              <span class="text-xs text-muted leading-snug">
+                Make 1–9 with 4 numbers to claim a square
+              </span>
+            </div>
+          </button>
         </div>
       </section>
     </div>

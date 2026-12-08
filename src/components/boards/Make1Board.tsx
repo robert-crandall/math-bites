@@ -1,34 +1,8 @@
 import { createMemo, Show } from "solid-js";
 import type { Make1Puzzle, Make1State } from "../../lib/games";
-import { formatMathSymbol } from "../../lib/games";
+import { formatTokenSequence } from "../../lib/games";
+import { MAX_TOKENS } from "../../puzzles/make1.ts";
 import { Make1Keypad } from "../MathKeypad";
-
-const MAX_TOKENS = 40;
-
-function formatTokenSequence(tokens: string[]): string {
-  let out = "";
-  for (let i = 0; i < tokens.length; i += 1) {
-    const tok = tokens[i];
-    const prev = i > 0 ? tokens[i - 1] : null;
-    const sym = formatMathSymbol(tok);
-
-    if (out.length === 0) {
-      out += sym;
-      continue;
-    }
-
-    const noSpaceBefore = tok === ")" || tok === "!";
-    const noSpaceAfterPrev = prev === "(" || prev === "sqrt";
-    const tightCaret = tok === "^" || prev === "^";
-
-    if (noSpaceBefore || noSpaceAfterPrev || tightCaret) {
-      out += sym;
-    } else {
-      out += ` ${sym}`;
-    }
-  }
-  return out;
-}
 
 export function Make1Board(props: {
   puzzle: Make1Puzzle;

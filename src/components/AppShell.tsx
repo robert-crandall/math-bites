@@ -13,9 +13,15 @@ import {
   PROGRESS_KEY_PREFIX,
   type LocalProgressStore,
 } from "../lib/storage";
+import {
+  clearMemoryTicTacToeFallback,
+  hasResumableTicTacToe,
+  TIC_TAC_TOE_STORAGE_KEY,
+} from "../lib/ticTacToe";
 import { GamePlayView } from "./GamePlayView";
 import { QuickPlayHome } from "./QuickPlayHome";
 import { ThemePicker } from "./ThemePicker";
+import { TicTacToeView } from "./TicTacToeView";
 import { ToastProvider, useToast } from "./UndoToast";
 
 export function AppShell(props: { store?: LocalProgressStore }) {
@@ -41,10 +47,11 @@ function loadSavedDifficulty(): Difficulty | null {
 function AppShellContent(props: { store: LocalProgressStore }) {
   const toast = useToast();
   const catalog = getCatalogIndex();
-  const [view, setView] = createSignal<"home" | "play">("home");
+  const [view, setView] = createSignal<"home" | "play" | "tic_tac_toe">("home");
   const [overview, setOverview] = createSignal<OverviewResponse>(
     props.store.getOverview(catalog, localDateISO()),
   );
+  const [resumableTicTacToe, setResumableTicTacToe] = createSignal(hasResumableTicTacToe());
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [storageWarning, setStorageWarning] = createSignal(props.store.isMemoryOnly());
   const [difficulty, setDifficultyState] = createSignal<Difficulty | null>(loadSavedDifficulty());
@@ -62,6 +69,7 @@ function AppShellContent(props: { store: LocalProgressStore }) {
 
   function refreshOverview() {
     setOverview(props.store.getOverview(catalog, localDateISO()));
+    setResumableTicTacToe(hasResumableTicTacToe());
     syncStorageWarning();
   }
 
@@ -82,6 +90,11 @@ function AppShellContent(props: { store: LocalProgressStore }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key === null || e.key === DIFFICULTY_STORAGE_KEY) {
         setDifficultyState(loadSavedDifficulty());
+        if (e.key !== null) return;
+      }
+      if (e.key === null || e.key === TIC_TAC_TOE_STORAGE_KEY) {
+        clearMemoryTicTacToeFallback();
+        setResumableTicTacToe(hasResumableTicTacToe());
         if (e.key !== null) return;
       }
       if (e.key !== null && !e.key.startsWith(PROGRESS_KEY_PREFIX)) return;
@@ -181,54 +194,66 @@ function AppShellContent(props: { store: LocalProgressStore }) {
       </Show>
 
       <Show
-        when={view() === "play" && activePuzzle() && activeSession()}
+        when={view() === "tic_tac_toe"}
         fallback={
-          <div class="min-h-dvh flex flex-col">
-            <header class="navbar sticky top-0 z-30 bg-base-100 border-b border-base-300 min-h-0 pt-[calc(0.5rem+env(safe-area-inset-top))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-              <div class="mx-auto w-full max-w-4xl px-5 py-3 flex flex-wrap items-center justify-between gap-4">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-2.5 font-bold text-lg tracking-tight bg-transparent border-0 p-0 text-base-content cursor-pointer rounded-md hover:opacity-80"
-                  onClick={returnHome}
-                >
-                  <img
-                    class="size-7 rounded-md shrink-0"
-                    src={`${import.meta.env.BASE_URL}icon-192.png`}
-                    alt=""
+          <Show
+            when={view() === "play" && activePuzzle() && activeSession()}
+            fallback={
+              <div class="min-h-dvh flex flex-col">
+                <header class="navbar sticky top-0 z-30 bg-base-100 border-b border-base-300 min-h-0 pt-[calc(0.5rem+env(safe-area-inset-top))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+                  <div class="mx-auto w-full max-w-4xl px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-2.5 font-bold text-lg tracking-tight bg-transparent border-0 p-0 text-base-content cursor-pointer rounded-md hover:opacity-80"
+                      onClick={returnHome}
+                    >
+                      <img
+                        class="size-7 rounded-md shrink-0"
+                        src={`${import.meta.env.BASE_URL}icon-192.png`}
+                        alt=""
+                      />
+                      <span>Math Bites</span>
+                    </button>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                      <ThemePicker />
+                    </div>
+                  </div>
+                </header>
+
+                <main class="mx-auto w-full max-w-4xl pt-6 pb-[calc(3.5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] flex flex-col gap-6">
+                  <QuickPlayHome
+                    overview={overview()}
+                    error={loadError()}
+                    difficulty={difficulty()}
+                    launching={launching()}
+                    hasResumableTicTacToe={resumableTicTacToe()}
+                    onSelectDifficulty={setDifficulty}
+                    onPlayNext={(gt) => void launchNext(gt)}
+                    onPlayTicTacToe={() => setView("tic_tac_toe")}
+                    onResume={(id) => void openPuzzleById(id)}
+                    onReload={() => window.location.reload()}
                   />
-                  <span>Math Bites</span>
-                </button>
-
-                <div class="flex flex-wrap items-center gap-3">
-                  <ThemePicker />
-                </div>
+                </main>
               </div>
-            </header>
-
-            <main class="mx-auto w-full max-w-4xl pt-6 pb-[calc(3.5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] flex flex-col gap-6">
-              <QuickPlayHome
-                overview={overview()}
-                error={loadError()}
-                difficulty={difficulty()}
-                launching={launching()}
-                onSelectDifficulty={setDifficulty}
-                onPlayNext={(gt) => void launchNext(gt)}
-                onResume={(id) => void openPuzzleById(id)}
-                onReload={() => window.location.reload()}
-              />
-            </main>
-          </div>
+            }
+          >
+            <GamePlayView
+              puzzle={activePuzzle()!}
+              session={activeSession()!}
+              store={props.store}
+              externalSyncGen={externalSyncGen()}
+              loadingNext={launching()}
+              onUpdateSession={handleSessionUpdate}
+              onPlayNext={(excludeId) => void launchNext(undefined, excludeId)}
+              onBack={returnHome}
+            />
+          </Show>
         }
       >
-        <GamePlayView
-          puzzle={activePuzzle()!}
-          session={activeSession()!}
-          store={props.store}
-          externalSyncGen={externalSyncGen()}
-          loadingNext={launching()}
-          onUpdateSession={handleSessionUpdate}
-          onPlayNext={(excludeId) => void launchNext(undefined, excludeId)}
+        <TicTacToeView
           onBack={returnHome}
+          onStorageError={() => setStorageWarning(true)}
         />
       </Show>
     </>

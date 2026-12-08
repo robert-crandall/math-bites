@@ -58,7 +58,7 @@ export function parseMake1State(raw: unknown, puzzle: Make1Puzzle): Make1State |
       tokens.push(t);
     }
   }
-  const res = validateDraftTokens(puzzle, tokens);
+  const res = validateMake1DraftTokens(puzzle, tokens);
   if (!res.ok) return null;
   return { tokens };
 }
@@ -481,7 +481,10 @@ export function initialMake1State(_puzzle: Make1Puzzle): Make1State {
   return { tokens: [] };
 }
 
-function validateDraftTokens(puzzle: Make1Puzzle, rawTokens: readonly string[]): Result<void> {
+export function validateMake1DraftTokens(
+  puzzle: Make1Puzzle,
+  rawTokens: readonly string[],
+): Result<void> {
   if (rawTokens.length > MAX_TOKENS) {
     return { ok: false, error: `expression exceeds maximum token count (${MAX_TOKENS})` };
   }
@@ -561,7 +564,7 @@ export function applyMake1Action(
           tokens.push(t);
         }
       }
-      const valid = validateDraftTokens(puzzle, tokens);
+      const valid = validateMake1DraftTokens(puzzle, tokens);
       if (!valid.ok) {
         throw PlayError.badRequest(valid.error);
       }
