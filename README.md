@@ -63,7 +63,7 @@ There are 8 solo puzzle games (plus 2-player Math Tic-Tac-Toe) right now. Puzzle
 - **Mini Sudoku** - Quick 4×4 (`2×2` boxes) and 6×6 (`2×3` boxes) rounds (with pencil notes).
 - **Digits** - NYTimes-style number combiner: merge any subset of 6 numbers step by step with `+`, `-`, `*`, and `/` (positive whole numbers, exact division only) to hit the target, with one-tap step undo.
 - **Make 1** - Family game: build an expression using every starting number (`1-10`, 4 numbers on easy/medium and 5 on hard) once to equal `1` using `+`, `-`, `*`, `/`, `( )`, integer exponents (`^`), exact rational square roots (`√`), and factorials (`!`).
-- **Math Tic-Tac-Toe (2-Player Pass & Play)** - Classic 3×3 board representing squares `1-9`: players submit a Make 1-rules expression using all 4 random numbers (`1-10`) to claim an open square, choose between **Guaranteed match** (every deal can make an open square) and **Match not guaranteed** (pure random deals) when starting a new game, and use **Pass Turn** to hand the same numbers to the opponent (re-rolling only if both players pass in a row), with automatic local persistence.
+- **Math Tic-Tac-Toe (2-Player Pass & Play)** - Classic 3×3 board representing squares `1-9`: players combine all 4 random numbers (`1-10`) to claim an open square, pick from three 1-tap presets on New Game (**Junior**: `+ − × ÷ ( )` with guaranteed match, **Classic**: all Make 1 ops with guaranteed match, or **Wild**: all Make 1 ops without guaranteed matches), and use **Pass Turn** to hand the same numbers to the opponent (re-rolling only if both players pass in a row), with automatic local persistence.
 
 ## Adding & Validating Puzzles (LLM Workflow)
 

@@ -311,10 +311,13 @@ export function TileBankKeypad(props: {
 
 const MAKE1_OPS_ROW_1 = ["+", "-", "*", "/", "("];
 const MAKE1_OPS_ROW_2 = ["^", "sqrt", "!", ")"];
+const BASIC_OPS_ROW_1 = ["+", "-", "*", "/"];
+const BASIC_OPS_ROW_2 = ["(", ")"];
 
 export function Make1Keypad(props: {
   numbers: number[];
   tokens: string[];
+  basicOpsOnly?: boolean;
   disabled?: boolean;
   onAddToken: (token: string) => void;
   onBackspace: () => void;
@@ -370,8 +373,13 @@ export function Make1Keypad(props: {
         </For>
       </div>
 
-      <div class="grid grid-cols-5 gap-1.5">
-        <For each={MAKE1_OPS_ROW_1}>
+      <div
+        class={[
+          "grid gap-1.5",
+          props.basicOpsOnly ? "grid-cols-4" : "grid-cols-5",
+        ]}
+      >
+        <For each={props.basicOpsOnly ? BASIC_OPS_ROW_1 : MAKE1_OPS_ROW_1}>
           {(op) => (
             <button
               type="button"
@@ -386,8 +394,13 @@ export function Make1Keypad(props: {
         </For>
       </div>
 
-      <div class="grid grid-cols-5 gap-1.5">
-        <For each={MAKE1_OPS_ROW_2}>
+      <div
+        class={[
+          "grid gap-1.5",
+          props.basicOpsOnly ? "grid-cols-3" : "grid-cols-5",
+        ]}
+      >
+        <For each={props.basicOpsOnly ? BASIC_OPS_ROW_2 : MAKE1_OPS_ROW_2}>
           {(op) => (
             <button
               type="button"

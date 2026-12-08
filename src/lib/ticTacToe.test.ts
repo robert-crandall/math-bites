@@ -56,7 +56,7 @@ function makeState(overrides: Partial<TicTacToeState> = {}): TicTacToeState {
     numbers: [2, 3, 4, 9],
     tokens: [],
     lastMove: null,
-    mode: "guaranteed",
+    mode: "classic",
     passedOnce: false,
     ...overrides,
   };
@@ -276,29 +276,31 @@ describe("Math Tic-Tac-Toe engine", () => {
     expect(won.state.passedOnce).toBe(false);
   });
 
-  it("guarantees a reachable open square in guaranteed mode, falls back deterministically, and deals raw hands in random mode", () => {
+  it("guarantees a reachable open square in Junior and Classic modes, falls back deterministically, and deals raw hands in Wild mode", () => {
     // [1, 1, 1, 1] cannot make square 9 using +, -, *, / (max is 4).
     const onlyNineOpen = boardWithOnlyOpenSquare(9);
     expect(canMakeAnyTicTacToeSquare([1, 1, 1, 1], onlyNineOpen)).toBe(false);
 
-    // Guaranteed mode rejects [1, 1, 1, 1] and accepts the next draw [1, 2, 3, 4] (4 * 3 - 2 - 1 = 9).
-    const guaranteedDeal = dealTicTacToeNumbers(
-      seqRng([0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.2, 0.3]),
-      { mode: "guaranteed", board: onlyNineOpen },
-    );
-    expect(guaranteedDeal).toEqual([1, 2, 3, 4]);
-    expect(canMakeAnyTicTacToeSquare(guaranteedDeal, onlyNineOpen)).toBe(true);
+    // Classic and Junior modes both reject [1, 1, 1, 1] and accept [1, 2, 3, 4] (4 * 3 - 2 - 1 = 9).
+    for (const mode of ["junior", "classic"] as const) {
+      const guaranteedDeal = dealTicTacToeNumbers(
+        seqRng([0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.2, 0.3]),
+        { mode, board: onlyNineOpen },
+      );
+      expect(guaranteedDeal).toEqual([1, 2, 3, 4]);
+      expect(canMakeAnyTicTacToeSquare(guaranteedDeal, onlyNineOpen)).toBe(true);
+    }
 
-    // Random mode keeps the raw unsolvable draw [1, 1, 1, 1].
-    const randomDeal = dealTicTacToeNumbers(seqRng([0.0, 0.0, 0.0, 0.0]), {
-      mode: "random",
+    // Wild mode keeps the raw unsolvable draw [1, 1, 1, 1].
+    const wildDeal = dealTicTacToeNumbers(seqRng([0.0, 0.0, 0.0, 0.0]), {
+      mode: "wild",
       board: onlyNineOpen,
     });
-    expect(randomDeal).toEqual([1, 1, 1, 1]);
+    expect(wildDeal).toEqual([1, 1, 1, 1]);
 
     // Constant unsolvable RNG hits bounded fallback [1, 2, 3, 4] without hanging.
     const fallback = dealTicTacToeNumbers(() => 0.0, {
-      mode: "guaranteed",
+      mode: "classic",
       board: onlyNineOpen,
     });
     expect(fallback).toEqual([1, 2, 3, 4]);
@@ -334,7 +336,7 @@ describe("Math Tic-Tac-Toe engine", () => {
       currentPlayer: "O",
       numbers: [1, 1, 1, 1],
       tokens: ["1", "+", "1", "+", "1", "+", "1"],
-      mode: "guaranteed",
+      mode: "classic",
     });
     // First candidate [1, 1, 1, 1] makes square 4 (now closed!) but NOT square 9 -> must be rejected!
     const afterClaim = submitTicTacToeExpression(
@@ -351,7 +353,7 @@ describe("Math Tic-Tac-Toe engine", () => {
       board: onlyNineOpen,
       currentPlayer: "O",
       numbers: [1, 2, 3, 4],
-      mode: "guaranteed",
+      mode: "junior",
       passedOnce: true,
     });
     const afterDoublePass = passTicTacToeTurn(
@@ -361,9 +363,60 @@ describe("Math Tic-Tac-Toe engine", () => {
     expect(afterDoublePass.state.numbers).toEqual([1, 2, 3, 4]);
     expect(canMakeAnyTicTacToeSquare(afterDoublePass.state.numbers, onlyNineOpen)).toBe(true);
 
-    // createNewTicTacToeGame defaults to guaranteed and accepts explicit random mode.
-    expect(createNewTicTacToeGame(seqRng([0.1, 0.2, 0.3, 0.4])).mode).toBe("guaranteed");
-    expect(createNewTicTacToeGame(seqRng([0.1, 0.2, 0.3, 0.4]), "random").mode).toBe("random");
+    // createNewTicTacToeGame defaults to classic and accepts junior and wild modes.
+    expect(createNewTicTacToeGame(seqRng([0.1, 0.2, 0.3, 0.4])).mode).toBe("classic");
+    expect(createNewTicTacToeGame(seqRng([0.1, 0.2, 0.3, 0.4]), "junior").mode).toBe("junior");
+    expect(createNewTicTacToeGame(seqRng([0.1, 0.2, 0.3, 0.4]), "wild").mode).toBe("wild");
+  });
+
+  it("restricts Junior mode to +, -, *, /, and parentheses in draft edits, submissions, and persistence", () => {
+    const junior = makeState({
+      mode: "junior",
+      numbers: [1, 2, 3, 9],
+      tokens: [],
+    });
+
+    for (const banned of ["^", "sqrt", "!"]) {
+      const appended = appendTicTacToeToken(junior, banned);
+      expect(appended.error).toContain("Junior mode");
+      expect(appended.state).toBe(junior);
+    }
+
+    // Basic operators and parentheses work normally in Junior mode.
+    let st = junior;
+    for (const tok of ["(", "9", "-", "3", ")", "+", "2", "-", "1"]) {
+      const res = appendTicTacToeToken(st, tok);
+      expect(res.error).toBeNull();
+      st = res.state;
+    }
+    const claimed = submitTicTacToeExpression(st, seqRng([0.0, 0.1, 0.2, 0.3]));
+    expect(claimed.feedback.kind).toBe("claimed");
+    expect(claimed.state.board[6]).toBe("X");
+
+    // Submission rejects expanded operators if present in Junior tokens.
+    const illegalSubmit = submitTicTacToeExpression({
+      ...junior,
+      tokens: ["sqrt", "9", "+", "3", "+", "2", "-", "1"],
+    });
+    expect(illegalSubmit.feedback.kind).toBe("error");
+    expect(illegalSubmit.feedback.message).toContain("Junior mode");
+
+    // Persistence rejects tampered Junior drafts with expanded operators.
+    expect(
+      parseTicTacToeState({
+        ...junior,
+        tokens: ["sqrt", "9"],
+      }),
+    ).toBeNull();
+    expect(
+      parseTicTacToeState({
+        ...junior,
+        tokens: ["(", "9", "-", "3", ")"],
+      }),
+    ).toEqual({
+      ...junior,
+      tokens: ["(", "9", "-", "3", ")"],
+    });
   });
 
   it("detects all 8 winning lines, prioritizes a 9th-square win over draw, and ignores terminal actions", () => {
@@ -468,7 +521,7 @@ describe("Math Tic-Tac-Toe engine", () => {
     expect(parseTicTacToeState({ ...passHeavy, tokens: ["10", "+", "10"] })).toBeNull();
     expect(parseTicTacToeState({ ...passHeavy, extra: true })).toBeNull();
 
-    // Strict v1 payload migrates to v2 with mode="random" and passedOnce=false, and rejects extra keys.
+    // Strict v1 payload migrates to v2 with mode="wild" and passedOnce=false, and rejects extra keys.
     const legacyV1 = {
       v: 1,
       board: ["X", null, null, null, null, null, null, null, null],
@@ -480,10 +533,20 @@ describe("Math Tic-Tac-Toe engine", () => {
     expect(parseTicTacToeState(legacyV1)).toEqual({
       ...legacyV1,
       v: 2,
-      mode: "random",
+      mode: "wild",
       passedOnce: false,
     });
-    expect(parseTicTacToeState({ ...legacyV1, mode: "guaranteed" })).toBeNull();
+    expect(parseTicTacToeState({ ...legacyV1, mode: "classic" })).toBeNull();
+
+    // Legacy v2 mode names ("guaranteed" / "random") migrate to "classic" / "wild".
+    expect(parseTicTacToeState({ ...passHeavy, mode: "guaranteed" })).toEqual({
+      ...passHeavy,
+      mode: "classic",
+    });
+    expect(parseTicTacToeState({ ...passHeavy, mode: "random" })).toEqual({
+      ...passHeavy,
+      mode: "wild",
+    });
 
     // Stored v1 payload migrates on load with exact raw CAS token and upgrades in place on first v2 write.
     const migStorage = makeMemoryStorage();
@@ -495,7 +558,7 @@ describe("Math Tic-Tac-Toe engine", () => {
     expect(migSnap.state).toEqual({
       ...legacyV1,
       v: 2,
-      mode: "random",
+      mode: "wild",
       passedOnce: false,
     });
 
@@ -509,7 +572,7 @@ describe("Math Tic-Tac-Toe engine", () => {
       ...legacyV1,
       v: 2,
       tokens: [],
-      mode: "random",
+      mode: "wild",
       passedOnce: false,
     });
 
@@ -517,7 +580,7 @@ describe("Math Tic-Tac-Toe engine", () => {
     const raceStorage = makeMemoryStorage();
     raceStorage.setItem(TIC_TAC_TOE_STORAGE_KEY, legacyV1Raw);
     const raceSnap = loadTicTacToeSnapshot(raceStorage);
-    const newerV2 = makeState({ mode: "guaranteed", numbers: [2, 3, 4, 5] });
+    const newerV2 = makeState({ mode: "classic", numbers: [2, 3, 4, 5] });
     expect(saveTicTacToeState(newerV2, raceStorage)).toBe(true);
     const raceConflict = saveTicTacToeStateChecked(raceSnap.state!, raceSnap.raw, raceStorage);
     expect(raceConflict.status).toBe("conflict");

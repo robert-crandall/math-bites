@@ -180,7 +180,7 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(restoredShared).toEqual(["Number 1", "Number 2", "Number 5", "Number 8"]);
   });
 
-  it("shows winner banner, highlights winning line, and offers both new-game modes with safe Undo", () => {
+  it("shows winner banner, highlights winning line, and offers all 3 new-game presets with safe Undo", () => {
     const preWin: TicTacToeState = {
       v: 2,
       board: ["X", "X", null, "O", "O", null, null, null, null] as TicTacToeCell[],
@@ -188,7 +188,7 @@ describe("Math Tic-Tac-Toe UI", () => {
       numbers: [1, 1, 1, 6],
       tokens: [],
       lastMove: "Player O claimed 5 with 5",
-      mode: "guaranteed",
+      mode: "classic",
       passedOnce: false,
     };
     saveTicTacToeState(preWin);
@@ -230,30 +230,33 @@ describe("Math Tic-Tac-Toe UI", () => {
     const otherCell = host.querySelector('[aria-label="Square 4, claimed by O"]') as HTMLElement;
     expect(otherCell.className).toContain("opacity-55");
 
-    // Start a new game in Match not guaranteed mode -> shows Undo toast and sets Random mode
-    tapButtonByText(host, "Match not guaranteed");
+    // Start a new game in Wild mode -> shows Undo toast and sets Wild mode
+    tapButtonByText(host, "Wild");
     expect(host.textContent).toContain("Player X's turn");
     expect(host.textContent).toContain("Started a new game");
-    expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Mode: Wild"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="Square 1, open"]')).not.toBeNull();
 
     // Undo restores the previous completed match and its mode
     tapButtonByText(host, "Undo");
     expect(host.textContent).toContain("Player X wins!");
-    expect(host.querySelector('[aria-label="Mode: Guaranteed match"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Mode: Classic"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="Square 3, claimed by X"]')).not.toBeNull();
 
-    // Start a new game in Guaranteed match mode, then make a tap -> Undo toast must be dismissed
-    tapButtonByText(host, "Guaranteed match");
+    // Start a new game in Junior mode -> hides expanded operators, then tap dismisses Undo toast
+    tapButtonByText(host, "Junior");
     expect(host.textContent).toContain("Started a new game");
-    expect(host.querySelector('[aria-label="Mode: Guaranteed match"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Mode: Junior"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Operator ^"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="Operator sqrt"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="Operator !"]')).toBeNull();
     const firstNum = host.querySelector('button[aria-label^="Number "]') as HTMLButtonElement;
     firstNum.click();
     flush();
     expect(host.textContent).not.toContain("Started a new game");
   });
 
-  it("supports fresh-board mode switching without hiding on draft edits and inline New Game picker with clean dismissal", () => {
+  it("supports 3-preset fresh-board switching, Junior keypad filtering, and inline New Game picker with clean dismissal", () => {
     let rngCalls = 0;
     const baseRng = seqRng([
       0.1, 0.2, 0.3, 0.8,
@@ -277,22 +280,23 @@ describe("Math Tic-Tac-Toe UI", () => {
     );
     flush();
 
-    // Fresh board shows 2-option segmented radiogroup defaulting to Guaranteed match.
+    // Fresh board shows 3-option segmented radiogroup defaulting to Classic with all Make 1 operators.
     const modeGroup = () => host.querySelector('[role="radiogroup"][aria-label="New game mode"]');
     expect(modeGroup()).not.toBeNull();
-    const guaranteedRadio = () =>
+    const radioByLabel = (label: string) =>
       Array.from(modeGroup()!.querySelectorAll('[role="radio"]')).find(
-        (b) => b.textContent?.trim() === "Guaranteed match",
-      ) as HTMLButtonElement;
-    const randomRadio = () =>
-      Array.from(modeGroup()!.querySelectorAll('[role="radio"]')).find(
-        (b) => b.textContent?.trim() === "Match not guaranteed",
+        (b) => b.textContent?.trim() === label,
       ) as HTMLButtonElement;
 
-    expect(guaranteedRadio().getAttribute("aria-checked")).toBe("true");
-    expect(randomRadio().getAttribute("aria-checked")).toBe("false");
-    expect(guaranteedRadio().tabIndex).toBe(0);
-    expect(randomRadio().tabIndex).toBe(-1);
+    expect(radioByLabel("Junior").getAttribute("aria-checked")).toBe("false");
+    expect(radioByLabel("Classic").getAttribute("aria-checked")).toBe("true");
+    expect(radioByLabel("Wild").getAttribute("aria-checked")).toBe("false");
+    expect(radioByLabel("Classic").tabIndex).toBe(0);
+    expect(radioByLabel("Junior").tabIndex).toBe(-1);
+    expect(radioByLabel("Wild").tabIndex).toBe(-1);
+    expect(host.querySelector('button[aria-label="Operator ^"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Operator sqrt"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Operator !"]')).not.toBeNull();
 
     // Typing and clearing a token on Turn 1 does NOT hide the mode switcher (prevents layout jump).
     tapButtonByAria(host, "Number 9");
@@ -301,8 +305,8 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(modeGroup()).not.toBeNull();
 
     // Modified arrow keys (e.g. Alt+ArrowRight / Cmd+ArrowLeft) must not hijack browser navigation.
-    guaranteedRadio().focus();
-    guaranteedRadio().dispatchEvent(
+    radioByLabel("Classic").focus();
+    radioByLabel("Classic").dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "ArrowRight",
         altKey: true,
@@ -311,20 +315,35 @@ describe("Math Tic-Tac-Toe UI", () => {
       }),
     );
     flush();
-    expect(guaranteedRadio().getAttribute("aria-checked")).toBe("true");
+    expect(radioByLabel("Classic").getAttribute("aria-checked")).toBe("true");
 
-    // ArrowRight moves focus, updates roving tabindex, and switches to Match not guaranteed.
-    guaranteedRadio().focus();
-    guaranteedRadio().dispatchEvent(
+    // ArrowRight moves focus, updates roving tabindex, and switches Classic -> Wild.
+    radioByLabel("Classic").focus();
+    radioByLabel("Classic").dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
     );
     flush();
-    expect(document.activeElement).toBe(randomRadio());
-    expect(randomRadio().getAttribute("aria-checked")).toBe("true");
-    expect(randomRadio().tabIndex).toBe(0);
-    expect(guaranteedRadio().tabIndex).toBe(-1);
-    expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
+    expect(document.activeElement).toBe(radioByLabel("Wild"));
+    expect(radioByLabel("Wild").getAttribute("aria-checked")).toBe("true");
+    expect(radioByLabel("Wild").tabIndex).toBe(0);
+    expect(radioByLabel("Classic").tabIndex).toBe(-1);
+    expect(host.querySelector('[aria-label="Mode: Wild"]')).not.toBeNull();
     expect(host.querySelectorAll('button[aria-label="Number 1"]')).toHaveLength(4);
+
+    // ArrowRight wraps Wild -> Junior and hides ^, sqrt, ! while keeping +, -, *, /, (, ).
+    radioByLabel("Wild").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+    );
+    flush();
+    expect(document.activeElement).toBe(radioByLabel("Junior"));
+    expect(radioByLabel("Junior").getAttribute("aria-checked")).toBe("true");
+    expect(host.querySelector('[aria-label="Mode: Junior"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Operator ^"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="Operator sqrt"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="Operator !"]')).toBeNull();
+    for (const op of ["+", "-", "*", "/", "(", ")"]) {
+      expect(host.querySelector(`button[aria-label="Operator ${op}"]`)).not.toBeNull();
+    }
 
     // Passing Turn 1 hides the fresh-board mode switcher.
     tapButtonByText(host, "Pass Turn");
@@ -350,27 +369,30 @@ describe("Math Tic-Tac-Toe UI", () => {
     flush();
     expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).toBeNull();
 
-    tapButtonByAria(host, "Number 1");
+    (host.querySelector('button[aria-label^="Number "]') as HTMLButtonElement).click();
+    flush();
     tapButtonByText(host, "New Game");
     expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).not.toBeNull();
     tapButtonByText(host, "Claim Square");
     expect(host.querySelector('[role="region"][aria-label="Start a new game"]')).toBeNull();
     expect(host.textContent).toContain("missing:");
 
-    // Selecting Guaranteed match from picker starts fresh game with Undo restoring previous random game.
+    // Selecting Classic from picker restores expanded operators with Undo restoring previous Junior game.
     tapButtonByText(host, "New Game");
     const picker = host.querySelector('[role="region"][aria-label="Start a new game"]')!;
-    const pickGuaranteed = Array.from(picker.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("Guaranteed match"),
+    const pickClassic = Array.from(picker.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Classic"),
     ) as HTMLButtonElement;
-    pickGuaranteed.click();
+    pickClassic.click();
     flush();
 
-    expect(host.querySelector('[aria-label="Mode: Guaranteed match"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Mode: Classic"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Operator ^"]')).not.toBeNull();
     expect(host.textContent).toContain("Started a new game");
 
     tapButtonByText(host, "Undo");
-    expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Mode: Junior"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Operator ^"]')).toBeNull();
     expect(host.textContent).toContain("Same hand · pass to re-roll");
   });
 
@@ -410,12 +432,12 @@ describe("Math Tic-Tac-Toe UI", () => {
     expect(reopenedLabels).toEqual(dealtLabels);
 
     // Switch mode on fresh board without progress -> leaving Home does not show Resume, reopening keeps chosen mode
-    const randomRadio = Array.from(host.querySelectorAll('[role="radio"]')).find(
-      (b) => b.textContent?.trim() === "Match not guaranteed",
+    const wildRadio = Array.from(host.querySelectorAll('[role="radio"]')).find(
+      (b) => b.textContent?.trim() === "Wild",
     ) as HTMLButtonElement;
-    randomRadio.click();
+    wildRadio.click();
     flush();
-    const randomDealLabels = Array.from(host.querySelectorAll('button[aria-label^="Number "]')).map(
+    const wildDealLabels = Array.from(host.querySelectorAll('button[aria-label^="Number "]')).map(
       (b) => b.getAttribute("aria-label"),
     );
 
@@ -425,12 +447,12 @@ describe("Math Tic-Tac-Toe UI", () => {
 
     homeCard().click();
     flush();
-    expect(host.querySelector('[aria-label="Mode: Match not guaranteed"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Mode: Wild"]')).not.toBeNull();
     expect(
       Array.from(host.querySelectorAll('button[aria-label^="Number "]')).map((b) =>
         b.getAttribute("aria-label"),
       ),
-    ).toEqual(randomDealLabels);
+    ).toEqual(wildDealLabels);
 
     // Make a draft edit and return via popstate -> Home now shows Resume badge
     (host.querySelector('button[aria-label^="Number "]') as HTMLButtonElement).click();
@@ -445,7 +467,7 @@ describe("Math Tic-Tac-Toe UI", () => {
     );
   });
 
-  it("starts a fresh game when reopening after a finished match and falls back to memory when localStorage throws", () => {
+  it("starts a fresh game in the last finished preset when reopening and falls back to memory when localStorage throws", () => {
     const finished: TicTacToeState = {
       v: 2,
       board: ["X", "X", "X", "O", "O", null, null, null, null] as TicTacToeCell[],
@@ -453,7 +475,7 @@ describe("Math Tic-Tac-Toe UI", () => {
       numbers: [1, 2, 3, 4],
       tokens: [],
       lastMove: "Player X claimed 3 with 4 + 2 − 3",
-      mode: "guaranteed",
+      mode: "junior",
       passedOnce: false,
     };
     saveTicTacToeState(finished);
@@ -476,6 +498,8 @@ describe("Math Tic-Tac-Toe UI", () => {
     homeCard().click();
     flush();
     expect(host.textContent).not.toContain("Player X wins!");
+    expect(host.querySelector('[aria-label="Mode: Junior"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Operator ^"]')).toBeNull();
     expect(host.querySelector('[aria-label="Square 1, open"]')).not.toBeNull();
     expect(host.textContent).toContain("Browser storage is unavailable");
 
@@ -521,7 +545,7 @@ describe("Math Tic-Tac-Toe UI", () => {
       numbers: [1, 2, 5, 8],
       tokens: [],
       lastMove: "Player X claimed 1 with 9 − 4 − 3 − 1",
-      mode: "guaranteed",
+      mode: "classic",
       passedOnce: false,
     };
     saveTicTacToeState(tabBClaim);
