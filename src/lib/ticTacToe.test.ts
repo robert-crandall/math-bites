@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TOKENS } from "../puzzles/make1";
+import { evaluateMake1Tokens, MAX_TOKENS } from "../puzzles/make1";
 import type { StorageLike } from "./storage";
 import {
   appendTicTacToeToken,
   backspaceTicTacToeToken,
+  canMakeAnyTicTacToeSquare,
   clearTicTacToeTokens,
   createNewTicTacToeGame,
   dealTicTacToeNumbers,
@@ -49,14 +50,23 @@ function makeMemoryStorage(): StorageLike {
 
 function makeState(overrides: Partial<TicTacToeState> = {}): TicTacToeState {
   return {
-    v: 1,
+    v: 2,
     board: Array<TicTacToeCell>(9).fill(null),
     currentPlayer: "X",
     numbers: [2, 3, 4, 9],
     tokens: [],
     lastMove: null,
+    mode: "guaranteed",
+    passedOnce: false,
     ...overrides,
   };
+}
+
+function boardWithOnlyOpenSquare(square: number): TicTacToeCell[] {
+  // Non-winning pattern of X/O on the 8 filled cells; exact marks only matter for open-square mask.
+  const pattern: TicTacToeCell[] = ["X", "O", "X", "O", "X", "O", "O", "X", "O"];
+  pattern[square - 1] = null;
+  return pattern;
 }
 
 describe("Math Tic-Tac-Toe engine", () => {
@@ -178,18 +188,182 @@ describe("Math Tic-Tac-Toe engine", () => {
     expect(rngCalls).toBe(0);
   });
 
-  it("handles Pass Turn by switching players, clearing draft, and dealing 4 fresh numbers", () => {
-    const state = makeState({
+  it("shares the exact same numbers on the first pass and re-rolls on the second consecutive pass", () => {
+    let rngCalls = 0;
+    const rng = seqRng([0.2, 0.5, 0.7, 0.8]);
+    const trackedRng = () => {
+      rngCalls += 1;
+      return rng();
+    };
+
+    const initial = makeState({
       currentPlayer: "X",
-      numbers: [1, 1, 1, 1],
-      tokens: ["1", "+"],
+      numbers: [9, 2, 7, 4],
+      tokens: ["9", "+"],
+      passedOnce: false,
     });
-    const { state: next, feedback } = passTicTacToeTurn(state, seqRng([0.2, 0.5, 0.7, 0.8]));
-    expect(feedback?.kind).toBe("passed");
-    expect(next.currentPlayer).toBe("O");
-    expect(next.numbers).toEqual([3, 6, 8, 9]);
-    expect(next.tokens).toEqual([]);
-    expect(next.lastMove).toContain("Player X passed");
+
+    // First pass: O receives the exact same numbers (order preserved), zero RNG calls.
+    const first = passTicTacToeTurn(initial, trackedRng);
+    expect(first.feedback?.kind).toBe("passed");
+    expect(first.state.currentPlayer).toBe("O");
+    expect(first.state.numbers).toEqual([9, 2, 7, 4]);
+    expect(first.state.tokens).toEqual([]);
+    expect(first.state.passedOnce).toBe(true);
+    expect(first.state.lastMove).toContain("Player X passed");
+    expect(first.state.lastMove).toContain("same numbers");
+    expect(rngCalls).toBe(0);
+
+    // Reloading and making draft edits / invalid submit preserves passedOnce and shared hand.
+    const storage = makeMemoryStorage();
+    expect(saveTicTacToeState(first.state, storage)).toBe(true);
+    const reloaded = loadTicTacToeState(storage)!;
+    expect(reloaded).toEqual(first.state);
+
+    const edited = appendTicTacToeToken(reloaded, "9").state;
+    expect(edited.passedOnce).toBe(true);
+    const invalidSubmit = submitTicTacToeExpression(edited, trackedRng);
+    expect(invalidSubmit.feedback.kind).toBe("error");
+    expect(invalidSubmit.state.passedOnce).toBe(true);
+    expect(rngCalls).toBe(0);
+
+    // Second consecutive pass: returns to X with randomized fresh numbers and resets passedOnce.
+    const second = passTicTacToeTurn(edited, trackedRng);
+    expect(second.feedback?.kind).toBe("passed");
+    expect(second.state.currentPlayer).toBe("X");
+    expect(second.state.numbers).toEqual([3, 6, 8, 9]);
+    expect(second.state.tokens).toEqual([]);
+    expect(second.state.passedOnce).toBe(false);
+    expect(second.state.lastMove).toContain("Both players passed");
+    expect(rngCalls).toBe(4);
+  });
+
+  it("resets the pass streak after a valid claim (including terminal claims)", () => {
+    // O inherited a passed hand [2, 3, 4, 9] and claims square 6 with 9 - 4 + 3 - 2 = 6.
+    const afterFirstPass = makeState({
+      currentPlayer: "O",
+      numbers: [2, 3, 4, 9],
+      tokens: ["9", "-", "4", "+", "3", "-", "2"],
+      passedOnce: true,
+    });
+    const claimed = submitTicTacToeExpression(afterFirstPass, seqRng([0.0, 0.2, 0.4, 0.7]));
+    expect(claimed.feedback.kind).toBe("claimed");
+    expect(claimed.state.currentPlayer).toBe("X");
+    expect(claimed.state.passedOnce).toBe(false);
+    expect(claimed.state.numbers).toEqual([1, 3, 5, 8]);
+
+    // X now passes -> should share [1, 3, 5, 8] with O (NOT re-roll).
+    let rngCalls = 0;
+    const nextPass = passTicTacToeTurn(claimed.state, () => {
+      rngCalls += 1;
+      return 0.5;
+    });
+    expect(nextPass.state.currentPlayer).toBe("O");
+    expect(nextPass.state.numbers).toEqual([1, 3, 5, 8]);
+    expect(nextPass.state.passedOnce).toBe(true);
+    expect(rngCalls).toBe(0);
+
+    // Terminal claim also clears passedOnce.
+    const preWin = makeState({
+      board: ["X", "X", null, "O", "O", null, null, null, null],
+      currentPlayer: "X",
+      numbers: [1, 1, 1, 6],
+      tokens: ["6", "-", "1", "-", "1", "-", "1"],
+      passedOnce: true,
+    });
+    const won = submitTicTacToeExpression(preWin);
+    expect(getTicTacToeOutcome(won.state.board).winner).toBe("X");
+    expect(won.state.passedOnce).toBe(false);
+  });
+
+  it("guarantees a reachable open square in guaranteed mode, falls back deterministically, and deals raw hands in random mode", () => {
+    // [1, 1, 1, 1] cannot make square 9 using +, -, *, / (max is 4).
+    const onlyNineOpen = boardWithOnlyOpenSquare(9);
+    expect(canMakeAnyTicTacToeSquare([1, 1, 1, 1], onlyNineOpen)).toBe(false);
+
+    // Guaranteed mode rejects [1, 1, 1, 1] and accepts the next draw [1, 2, 3, 4] (4 * 3 - 2 - 1 = 9).
+    const guaranteedDeal = dealTicTacToeNumbers(
+      seqRng([0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.2, 0.3]),
+      { mode: "guaranteed", board: onlyNineOpen },
+    );
+    expect(guaranteedDeal).toEqual([1, 2, 3, 4]);
+    expect(canMakeAnyTicTacToeSquare(guaranteedDeal, onlyNineOpen)).toBe(true);
+
+    // Random mode keeps the raw unsolvable draw [1, 1, 1, 1].
+    const randomDeal = dealTicTacToeNumbers(seqRng([0.0, 0.0, 0.0, 0.0]), {
+      mode: "random",
+      board: onlyNineOpen,
+    });
+    expect(randomDeal).toEqual([1, 1, 1, 1]);
+
+    // Constant unsolvable RNG hits bounded fallback [1, 2, 3, 4] without hanging.
+    const fallback = dealTicTacToeNumbers(() => 0.0, {
+      mode: "guaranteed",
+      board: onlyNineOpen,
+    });
+    expect(fallback).toEqual([1, 2, 3, 4]);
+
+    // Verify [1, 2, 3, 4] can make every single square 1..9 under exact evaluateMake1Tokens.
+    const witnesses: Record<number, string[]> = {
+      1: ["4", "-", "3", "*", "(", "2", "-", "1", ")"],
+      2: ["4", "-", "3", "+", "2", "-", "1"],
+      3: ["(", "4", "-", "1", ")", "*", "(", "3", "-", "2", ")"],
+      4: ["4", "*", "(", "3", "-", "2", ")", "*", "1"],
+      5: ["4", "+", "3", "-", "2", "*", "1"],
+      6: ["4", "+", "3", "-", "2", "+", "1"],
+      7: ["4", "+", "3", "*", "(", "2", "-", "1", ")"],
+      8: ["4", "+", "3", "+", "2", "-", "1"],
+      9: ["4", "*", "3", "-", "2", "-", "1"],
+    };
+    for (let sq = 1; sq <= 9; sq += 1) {
+      const board = boardWithOnlyOpenSquare(sq);
+      expect(canMakeAnyTicTacToeSquare([1, 2, 3, 4], board)).toBe(true);
+      const evalRes = evaluateMake1Tokens({ numbers: [1, 2, 3, 4] }, witnesses[sq]);
+      expect(evalRes.ok).toBe(true);
+      if (evalRes.ok) {
+        expect(evalRes.value.den).toBe(1n);
+        expect(Number(evalRes.value.num)).toBe(sq);
+      }
+    }
+
+    // Claiming square 4 leaves ONLY square 9 open (no win): next deal must be checked against nextBoard, not old board!
+    // Old board has squares 4 and 9 open ([1, 1, 1, 1] makes 4 = 1+1+1+1, NOT 9).
+    const twoOpenBoard: TicTacToeCell[] = ["X", "O", "X", null, "O", "X", "O", "X", null];
+    const claimState = makeState({
+      board: twoOpenBoard,
+      currentPlayer: "O",
+      numbers: [1, 1, 1, 1],
+      tokens: ["1", "+", "1", "+", "1", "+", "1"],
+      mode: "guaranteed",
+    });
+    // First candidate [1, 1, 1, 1] makes square 4 (now closed!) but NOT square 9 -> must be rejected!
+    const afterClaim = submitTicTacToeExpression(
+      claimState,
+      seqRng([0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.2, 0.3]),
+    );
+    expect(afterClaim.feedback.kind).toBe("claimed");
+    expect(afterClaim.state.board[3]).toBe("O");
+    expect(afterClaim.state.numbers).toEqual([1, 2, 3, 4]);
+    expect(canMakeAnyTicTacToeSquare(afterClaim.state.numbers, afterClaim.state.board)).toBe(true);
+
+    // Double pass in guaranteed mode also respects the board's remaining open squares.
+    const doublePassState = makeState({
+      board: onlyNineOpen,
+      currentPlayer: "O",
+      numbers: [1, 2, 3, 4],
+      mode: "guaranteed",
+      passedOnce: true,
+    });
+    const afterDoublePass = passTicTacToeTurn(
+      doublePassState,
+      seqRng([0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.2, 0.3]),
+    );
+    expect(afterDoublePass.state.numbers).toEqual([1, 2, 3, 4]);
+    expect(canMakeAnyTicTacToeSquare(afterDoublePass.state.numbers, onlyNineOpen)).toBe(true);
+
+    // createNewTicTacToeGame defaults to guaranteed and accepts explicit random mode.
+    expect(createNewTicTacToeGame(seqRng([0.1, 0.2, 0.3, 0.4])).mode).toBe("guaranteed");
+    expect(createNewTicTacToeGame(seqRng([0.1, 0.2, 0.3, 0.4]), "random").mode).toBe("random");
   });
 
   it("detects all 8 winning lines, prioritizes a 9th-square win over draw, and ignores terminal actions", () => {
@@ -283,14 +457,73 @@ describe("Math Tic-Tac-Toe engine", () => {
     saveTicTacToeState(passHeavy, storage);
     expect(loadTicTacToeState(storage)).toEqual(passHeavy);
 
-    // Corrupt JSON, bad version, out-of-range number, and invalid draft multiplicity all return null.
+    // Corrupt JSON, bad version, missing v2 fields, out-of-range number, and invalid draft multiplicity all return null.
     storage.setItem(TIC_TAC_TOE_STORAGE_KEY, "{not-json");
     expect(loadTicTacToeState(storage)).toBeNull();
 
-    expect(parseTicTacToeState({ ...passHeavy, v: 2 })).toBeNull();
+    expect(parseTicTacToeState({ ...passHeavy, v: 3 })).toBeNull();
+    expect(parseTicTacToeState({ ...passHeavy, mode: "bogus" })).toBeNull();
+    expect(parseTicTacToeState({ ...passHeavy, passedOnce: "yes" })).toBeNull();
     expect(parseTicTacToeState({ ...passHeavy, numbers: [0, 2, 5, 10] })).toBeNull();
     expect(parseTicTacToeState({ ...passHeavy, tokens: ["10", "+", "10"] })).toBeNull();
     expect(parseTicTacToeState({ ...passHeavy, extra: true })).toBeNull();
+
+    // Strict v1 payload migrates to v2 with mode="random" and passedOnce=false, and rejects extra keys.
+    const legacyV1 = {
+      v: 1,
+      board: ["X", null, null, null, null, null, null, null, null],
+      currentPlayer: "O",
+      numbers: [1, 1, 1, 1],
+      tokens: ["1"],
+      lastMove: "Player X claimed 1 with 1",
+    };
+    expect(parseTicTacToeState(legacyV1)).toEqual({
+      ...legacyV1,
+      v: 2,
+      mode: "random",
+      passedOnce: false,
+    });
+    expect(parseTicTacToeState({ ...legacyV1, mode: "guaranteed" })).toBeNull();
+
+    // Stored v1 payload migrates on load with exact raw CAS token and upgrades in place on first v2 write.
+    const migStorage = makeMemoryStorage();
+    const legacyV1Raw = JSON.stringify(legacyV1);
+    migStorage.setItem(TIC_TAC_TOE_STORAGE_KEY, legacyV1Raw);
+    expect(hasResumableTicTacToe(migStorage)).toBe(true);
+    const migSnap = loadTicTacToeSnapshot(migStorage);
+    expect(migSnap.raw).toBe(legacyV1Raw);
+    expect(migSnap.state).toEqual({
+      ...legacyV1,
+      v: 2,
+      mode: "random",
+      passedOnce: false,
+    });
+
+    const firstV2Write = saveTicTacToeStateChecked(
+      { ...migSnap.state!, tokens: [] },
+      migSnap.raw,
+      migStorage,
+    );
+    expect(firstV2Write.status).toBe("saved");
+    expect(JSON.parse(migStorage.getItem(TIC_TAC_TOE_STORAGE_KEY)!)).toEqual({
+      ...legacyV1,
+      v: 2,
+      tokens: [],
+      mode: "random",
+      passedOnce: false,
+    });
+
+    // Concurrent v2 writer before migrated first write triggers conflict without clobbering.
+    const raceStorage = makeMemoryStorage();
+    raceStorage.setItem(TIC_TAC_TOE_STORAGE_KEY, legacyV1Raw);
+    const raceSnap = loadTicTacToeSnapshot(raceStorage);
+    const newerV2 = makeState({ mode: "guaranteed", numbers: [2, 3, 4, 5] });
+    expect(saveTicTacToeState(newerV2, raceStorage)).toBe(true);
+    const raceConflict = saveTicTacToeStateChecked(raceSnap.state!, raceSnap.raw, raceStorage);
+    expect(raceConflict.status).toBe("conflict");
+    if (raceConflict.status === "conflict") {
+      expect(raceConflict.current).toEqual(newerV2);
+    }
 
     // Unavailable storage never throws.
     const brokenStorage: StorageLike = {

@@ -1,3 +1,4 @@
+import { Rat } from "../puzzles/expr";
 import {
   evaluateMake1Tokens,
   MAX_NUMBER,
@@ -11,14 +12,17 @@ import type { StorageLike } from "./storage";
 
 export type TicTacToePlayer = "X" | "O";
 export type TicTacToeCell = TicTacToePlayer | null;
+export type TicTacToeMode = "guaranteed" | "random";
 
 export interface TicTacToeState {
-  v: 1;
+  v: 2;
   board: TicTacToeCell[];
   currentPlayer: TicTacToePlayer;
   numbers: number[];
   tokens: string[];
   lastMove: string | null;
+  mode: TicTacToeMode;
+  passedOnce: boolean;
 }
 
 export interface TicTacToeOutcome {
@@ -33,15 +37,20 @@ export type TicTacToeFeedback =
   | { kind: "passed"; message: string }
   | { kind: "error"; message: string };
 
+// Keep the v1 storage key so v1 and v2 payloads share one CAS slot without dual-key races.
 export const TIC_TAC_TOE_STORAGE_KEY = "mathBites.v1.ticTacToe";
 export const TIC_TAC_TOE_NUMBER_COUNT = 4;
+
+const MAX_GUARANTEED_DEAL_ATTEMPTS = 64;
+const GUARANTEED_FALLBACK_HAND: readonly number[] = [1, 2, 3, 4];
 
 export const TIC_TAC_TOE_RULES: readonly string[] = [
   "Squares 1 through 9 form a standard 3×3 Tic-Tac-Toe board.",
   "On your turn, combine all 4 random numbers (1–10) once into an expression equal to an open square (1–9), then tap Claim Square.",
   "Make 1 rules apply: +, −, ×, ÷, ( ), integer exponents (^, |e| ≤ 32), exact rational square roots (√), and factorials (!, 0–20); no unary minus, digit concatenation, or implicit multiplication.",
   "If your expression misses or hits a claimed square, you see what it evaluated to and can keep editing.",
-  "Stuck? Tap Pass Turn to hand the board over with 4 fresh numbers. Three in a row wins!",
+  "Stuck? Tap Pass Turn to hand the same 4 numbers to the other player. If they pass too, 4 fresh numbers are dealt back to the first player. Three in a row wins!",
+  "When starting a new game, choose Guaranteed match (every deal can make an open square) or Match not guaranteed (pure random 1–10 deals).",
 ];
 
 const WIN_LINES: readonly (readonly [number, number, number])[] = [
@@ -55,13 +64,17 @@ const WIN_LINES: readonly (readonly [number, number, number])[] = [
   [2, 4, 6],
 ];
 
-const STATE_KEYS = ["v", "board", "currentPlayer", "numbers", "tokens", "lastMove"] as const;
+const V1_STATE_KEYS = ["v", "board", "currentPlayer", "numbers", "tokens", "lastMove"] as const;
+const V2_STATE_KEYS = [...V1_STATE_KEYS, "mode", "passedOnce"] as const;
+
+// Memoized by sorted 4-number multiset key (at most C(13, 4) = 715 entries).
+const reachableMaskCache = new Map<string, number>();
 
 function nextPlayerOf(player: TicTacToePlayer): TicTacToePlayer {
   return player === "X" ? "O" : "X";
 }
 
-export function dealTicTacToeNumbers(rng: () => number = Math.random): number[] {
+function drawUniformTicTacToeNumbers(rng: () => number): number[] {
   const span = MAX_NUMBER - MIN_NUMBER + 1;
   const out: number[] = [];
   for (let i = 0; i < TIC_TAC_TOE_NUMBER_COUNT; i += 1) {
@@ -71,6 +84,143 @@ export function dealTicTacToeNumbers(rng: () => number = Math.random): number[] 
     out.push(Math.min(MAX_NUMBER, Math.max(MIN_NUMBER, n)));
   }
   return out;
+}
+
+function openSquareMask(board: readonly TicTacToeCell[]): number {
+  let mask = 0;
+  for (let i = 0; i < 9; i += 1) {
+    if (board[i] === null) {
+      mask |= 1 << i;
+    }
+  }
+  return mask;
+}
+
+function wrapCompoundTokens(tokens: readonly string[]): string[] {
+  return tokens.length > 1 ? ["(", ...tokens, ")"] : [...tokens];
+}
+
+function getReachableSquareMask(numbers: readonly number[]): number {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  const cacheKey = sorted.join(",");
+  const cached = reachableMaskCache.get(cacheKey);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const count = sorted.length;
+  const fullMask = (1 << count) - 1;
+  const dp: Map<string, { val: Rat; tokens: string[] }>[] = Array.from(
+    { length: fullMask + 1 },
+    () => new Map(),
+  );
+
+  for (let i = 0; i < count; i += 1) {
+    const val = Rat.fromInt(sorted[i]);
+    dp[1 << i].set(`${val.num}/${val.den}`, { val, tokens: [String(sorted[i])] });
+  }
+
+  for (let mask = 1; mask <= fullMask; mask += 1) {
+    if ((mask & (mask - 1)) === 0) continue;
+    const targetMap = dp[mask];
+
+    for (let left = (mask - 1) & mask; left > 0; left = (left - 1) & mask) {
+      const right = mask ^ left;
+      const leftMap = dp[left];
+      const rightMap = dp[right];
+      const doCommutative = left < right;
+
+      for (const a of leftMap.values()) {
+        for (const b of rightMap.values()) {
+          if (doCommutative) {
+            const sum = a.val.add(b.val);
+            if (sum.ok) {
+              const k = `${sum.value.num}/${sum.value.den}`;
+              if (!targetMap.has(k)) {
+                targetMap.set(k, {
+                  val: sum.value,
+                  tokens: [...wrapCompoundTokens(a.tokens), "+", ...wrapCompoundTokens(b.tokens)],
+                });
+              }
+            }
+            const prod = a.val.mul(b.val);
+            if (prod.ok) {
+              const k = `${prod.value.num}/${prod.value.den}`;
+              if (!targetMap.has(k)) {
+                targetMap.set(k, {
+                  val: prod.value,
+                  tokens: [...wrapCompoundTokens(a.tokens), "*", ...wrapCompoundTokens(b.tokens)],
+                });
+              }
+            }
+          }
+
+          const diff = a.val.sub(b.val);
+          if (diff.ok) {
+            const k = `${diff.value.num}/${diff.value.den}`;
+            if (!targetMap.has(k)) {
+              targetMap.set(k, {
+                val: diff.value,
+                tokens: [...wrapCompoundTokens(a.tokens), "-", ...wrapCompoundTokens(b.tokens)],
+              });
+            }
+          }
+
+          if (b.val.num !== 0n) {
+            const quot = a.val.div(b.val);
+            if (quot.ok) {
+              const k = `${quot.value.num}/${quot.value.den}`;
+              if (!targetMap.has(k)) {
+                targetMap.set(k, {
+                  val: quot.value,
+                  tokens: [...wrapCompoundTokens(a.tokens), "/", ...wrapCompoundTokens(b.tokens)],
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  let reachable = 0;
+  const fullMap = dp[fullMask];
+  for (let sq = 1; sq <= 9; sq += 1) {
+    const witness = fullMap.get(`${sq}/1`);
+    if (!witness) continue;
+    const verified = evaluateMake1Tokens({ numbers: sorted }, witness.tokens);
+    if (verified.ok && verified.value.den === 1n && verified.value.num === BigInt(sq)) {
+      reachable |= 1 << (sq - 1);
+    }
+  }
+
+  reachableMaskCache.set(cacheKey, reachable);
+  return reachable;
+}
+
+export function canMakeAnyTicTacToeSquare(
+  numbers: readonly number[],
+  board: readonly TicTacToeCell[],
+): boolean {
+  const open = openSquareMask(board);
+  if (open === 0) return false;
+  return (getReachableSquareMask(numbers) & open) !== 0;
+}
+
+export function dealTicTacToeNumbers(
+  rng: () => number = Math.random,
+  options?: { mode: TicTacToeMode; board: readonly TicTacToeCell[] },
+): number[] {
+  if (!options || options.mode === "random" || openSquareMask(options.board) === 0) {
+    return drawUniformTicTacToeNumbers(rng);
+  }
+  for (let attempt = 0; attempt < MAX_GUARANTEED_DEAL_ATTEMPTS; attempt += 1) {
+    const candidate = drawUniformTicTacToeNumbers(rng);
+    if (canMakeAnyTicTacToeSquare(candidate, options.board)) {
+      return candidate;
+    }
+  }
+  return [...GUARANTEED_FALLBACK_HAND];
 }
 
 export function getTicTacToeOutcome(board: readonly TicTacToeCell[]): TicTacToeOutcome {
@@ -117,22 +267,28 @@ export function countRemainingTicTacToeNumbers(
   return numbers.length - usedTotal;
 }
 
-export function hasTicTacToeProgress(state: TicTacToeState): boolean {
-  return (
-    state.board.some((cell) => cell !== null) ||
-    state.tokens.length > 0 ||
-    state.lastMove !== null
-  );
+export function hasTicTacToeTurnActivity(state: TicTacToeState): boolean {
+  return state.board.some((cell) => cell !== null) || state.lastMove !== null;
 }
 
-export function createNewTicTacToeGame(rng: () => number = Math.random): TicTacToeState {
+export function hasTicTacToeProgress(state: TicTacToeState): boolean {
+  return hasTicTacToeTurnActivity(state) || state.tokens.length > 0;
+}
+
+export function createNewTicTacToeGame(
+  rng: () => number = Math.random,
+  mode: TicTacToeMode = "guaranteed",
+): TicTacToeState {
+  const board = Array<TicTacToeCell>(9).fill(null);
   return {
-    v: 1,
-    board: Array<TicTacToeCell>(9).fill(null),
+    v: 2,
+    board,
     currentPlayer: "X",
-    numbers: dealTicTacToeNumbers(rng),
+    numbers: dealTicTacToeNumbers(rng, { mode, board }),
     tokens: [],
     lastMove: null,
+    mode,
+    passedOnce: false,
   };
 }
 
@@ -240,14 +396,16 @@ export function submitTicTacToeExpression(
         board: nextBoard,
         tokens: [],
         lastMove,
+        passedOnce: false,
       }
     : {
         ...state,
         board: nextBoard,
         currentPlayer: nextPlayerOf(state.currentPlayer),
-        numbers: dealTicTacToeNumbers(rng),
+        numbers: dealTicTacToeNumbers(rng, { mode: state.mode, board: nextBoard }),
         tokens: [],
         lastMove,
+        passedOnce: false,
       };
 
   return {
@@ -264,14 +422,28 @@ export function passTicTacToeTurn(
     return { state, feedback: null };
   }
   const nextPlayer = nextPlayerOf(state.currentPlayer);
-  const lastMove = `Player ${state.currentPlayer} passed - Player ${nextPlayer}'s turn`;
+  if (!state.passedOnce) {
+    const lastMove = `Player ${state.currentPlayer} passed - same numbers for Player ${nextPlayer}`;
+    return {
+      state: {
+        ...state,
+        currentPlayer: nextPlayer,
+        tokens: [],
+        lastMove,
+        passedOnce: true,
+      },
+      feedback: { kind: "passed", message: lastMove },
+    };
+  }
+  const lastMove = `Both players passed - fresh numbers for Player ${nextPlayer}`;
   return {
     state: {
       ...state,
       currentPlayer: nextPlayer,
-      numbers: dealTicTacToeNumbers(rng),
+      numbers: dealTicTacToeNumbers(rng, { mode: state.mode, board: state.board }),
       tokens: [],
       lastMove,
+      passedOnce: false,
     },
     feedback: { kind: "passed", message: lastMove },
   };
@@ -279,8 +451,10 @@ export function passTicTacToeTurn(
 
 export function parseTicTacToeState(raw: unknown): TicTacToeState | null {
   if (!isPlainObject(raw)) return null;
-  if (hasOnlyKeys(raw, STATE_KEYS) !== null) return null;
-  if (raw.v !== 1) return null;
+  const isV1 = raw.v === 1;
+  const isV2 = raw.v === 2;
+  if (!isV1 && !isV2) return null;
+  if (hasOnlyKeys(raw, isV1 ? V1_STATE_KEYS : V2_STATE_KEYS) !== null) return null;
   if (raw.currentPlayer !== "X" && raw.currentPlayer !== "O") return null;
 
   if (!Array.isArray(raw.board) || raw.board.length !== 9) return null;
@@ -309,13 +483,24 @@ export function parseTicTacToeState(raw: unknown): TicTacToeState | null {
 
   if (raw.lastMove !== null && typeof raw.lastMove !== "string") return null;
 
+  let mode: TicTacToeMode = "random";
+  let passedOnce = false;
+  if (isV2) {
+    if (raw.mode !== "guaranteed" && raw.mode !== "random") return null;
+    if (typeof raw.passedOnce !== "boolean") return null;
+    mode = raw.mode;
+    passedOnce = raw.passedOnce;
+  }
+
   return {
-    v: 1,
+    v: 2,
     board,
     currentPlayer: raw.currentPlayer,
     numbers,
     tokens,
     lastMove: raw.lastMove,
+    mode,
+    passedOnce,
   };
 }
 
