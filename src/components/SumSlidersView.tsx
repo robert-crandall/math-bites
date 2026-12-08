@@ -251,7 +251,7 @@ export function SumSlidersView(props: {
             "w-full flex flex-col gap-2",
             modeMeta().gridSize === 3 ? "max-w-[264px]" : "max-w-[320px]",
           ]}
-          role="grid"
+          role="table"
           aria-label="Sum Sliders board"
         >
           <For each={boardRows()}>
@@ -276,7 +276,7 @@ export function SumSlidersView(props: {
                     };
                     return (
                       <div
-                        role="gridcell"
+                        role="cell"
                         aria-label={cellLabel()}
                         class={[
                           "aspect-square rounded-xl border-2 relative flex items-center justify-center select-none transition-colors",

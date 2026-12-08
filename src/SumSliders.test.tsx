@@ -83,8 +83,8 @@ describe("Sum Sliders UI", () => {
 
     expect(host.querySelector('[data-game-play="sum_sliders"]')).not.toBeNull();
     expect(host.textContent).toContain("Player 1's turn");
-    expect(host.querySelectorAll('[role="grid"] > [role="row"]')).toHaveLength(4);
-    expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(16);
+    expect(host.querySelectorAll('[role="table"] > [role="row"]')).toHaveLength(4);
+    expect(host.querySelectorAll('[role="cell"]')).toHaveLength(16);
     expect(host.querySelector('[aria-label="Current pins make 10"]')?.textContent).toBe("= 10");
 
     // Stationary tap on Pin A's current number (1) gives gentle feedback and keeps turn
@@ -149,8 +149,8 @@ describe("Sum Sliders UI", () => {
     );
     flush();
 
-    expect(host.querySelectorAll('[role="grid"] > [role="row"]')).toHaveLength(3);
-    expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
+    expect(host.querySelectorAll('[role="table"] > [role="row"]')).toHaveLength(3);
+    expect(host.querySelectorAll('[role="cell"]')).toHaveLength(9);
 
     // P1 moves Pin B 4 -> 5 => 5 + 5 = 10 to complete diagonal [2, 6, 10]
     tapPin(host, "B");
