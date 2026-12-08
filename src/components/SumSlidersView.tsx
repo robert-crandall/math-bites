@@ -85,7 +85,7 @@ export function SumSlidersView(props: {
   const trackGridClass = createMemo(() => {
     const max = modeMeta().trackMax;
     if (max === 5) return "grid-cols-5";
-    if (max === 6) return "grid-cols-6";
+    if (max === 6) return "grid-cols-3 sm:grid-cols-6";
     return "grid-cols-5 sm:grid-cols-9";
   });
 

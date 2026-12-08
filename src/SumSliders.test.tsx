@@ -285,6 +285,26 @@ describe("Sum Sliders UI", () => {
     tapButtonByText(host, "Undo");
     expect(host.querySelector('[aria-label="Mode: Junior"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="Square 7, claimed by Player 1"]')).not.toBeNull();
+
+    // Starting New Game, dismissing the Undo toast, and switching fresh presets does not resurrect Undo
+    tapButtonByText(host, "New Game");
+    const picker2 = host.querySelector('[role="region"][aria-label="Start a new game"]')!;
+    (
+      Array.from(picker2.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Classic"),
+      ) as HTMLButtonElement
+    ).click();
+    flush();
+    expect(host.textContent).toContain("Started a new game");
+
+    (host.querySelector('button[aria-label="Dismiss notification"]') as HTMLButtonElement).click();
+    flush();
+    expect(host.textContent).not.toContain("Started a new game");
+
+    radioByLabel("Multiply").click();
+    flush();
+    expect(host.querySelector('[aria-label="Mode: Multiply"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("Started a new game");
   });
 
   it("launches from AppShell Home without writing fresh boards on mount, remembers last finished preset, handles popstate and storage fallback", () => {

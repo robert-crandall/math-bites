@@ -108,7 +108,11 @@ export function createPassAndPlaySession<T extends object, M extends string>(
   function startNewGame(mode: M): boolean {
     setShowNewGamePicker(false);
     const prev = state();
-    const restorePrev = options.hasProgress(prev) ? prev : pendingNewGameUndo;
+    const activePendingUndo =
+      pendingNewGameUndo !== null && undoToastId !== null && toast.isToastActive(undoToastId)
+        ? pendingNewGameUndo
+        : null;
+    const restorePrev = options.hasProgress(prev) ? prev : activePendingUndo;
     const fresh = options.createFresh(mode);
     if (!writeState(fresh, restorePrev !== null)) return false;
     options.onResetTransient?.();

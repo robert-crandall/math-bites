@@ -6,6 +6,12 @@ export interface PresetOption<M extends string> {
   readonly description: string;
 }
 
+function presetGridClass(count: number): string {
+  if (count === 2) return "grid-cols-2";
+  if (count === 4) return "grid-cols-2 sm:grid-cols-4";
+  return "grid-cols-3";
+}
+
 export function NewGamePresetPicker<M extends string>(props: {
   id: string;
   options: readonly PresetOption<M>[];
@@ -92,7 +98,7 @@ export function FreshModeSwitcher<M extends string>(props: {
   return (
     <div class="w-full max-w-sm flex flex-col gap-1">
       <div
-        class="w-full grid grid-cols-3 gap-1.5 bg-base-200 p-1 rounded-xl"
+        class={["w-full grid gap-1.5 bg-base-200 p-1 rounded-xl", presetGridClass(props.options.length)]}
         role="radiogroup"
         aria-label="New game mode"
       >
@@ -134,7 +140,7 @@ export function GameOverPresetActions<M extends string>(props: {
   return (
     <div class="flex flex-col gap-2">
       <span class="text-xs font-medium text-muted">Play again</span>
-      <div class="grid grid-cols-3 gap-2">
+      <div class={["grid gap-2", presetGridClass(props.options.length)]}>
         <For each={props.options}>
           {(opt) => (
             <button

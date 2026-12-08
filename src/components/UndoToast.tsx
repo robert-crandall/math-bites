@@ -12,6 +12,7 @@ export type UndoCallback = () => boolean | void | Promise<boolean | void>;
 export interface ToastStore {
   showToast: (message: string, undo?: UndoCallback) => number;
   dismissToast: (id?: number) => void;
+  isToastActive: (id: number) => boolean;
 }
 
 interface ActiveToast {
@@ -150,6 +151,7 @@ export function ToastProvider(props: { children: JSX.Element }) {
   const store: ToastStore = {
     showToast,
     dismissToast,
+    isToastActive: (id: number) => toastOpen && currentToastId === id,
   };
 
   return (
