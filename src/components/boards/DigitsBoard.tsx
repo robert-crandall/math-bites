@@ -1,22 +1,29 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import {
-  closestDerivedSlot,
-  DIGITS_CLOSE_ONE_STAR,
-  digitsStarsForDistance,
-  evalDigitsStep,
-  formatDigitsDiff,
-  formatDigitsStars,
-  replayDigits,
-} from "../../lib/digits";
+import { evalDigitsStep, replayDigits } from "../../lib/digits";
 import type { DigitsOp, DigitsPuzzle, DigitsState } from "../../lib/games";
 import { formatMathSymbol } from "../../lib/games";
+import {
+  closestDerivedTile,
+  DIGITS_CLOSE_ONE_STAR,
+  digitsStarsForDistance,
+  formatDigitsDiff,
+  formatDigitsStars,
+  type DigitsStars,
+} from "../../puzzles";
 
 const DIGITS_OPS: DigitsOp[] = ["+", "-", "*", "/"];
+
+function starToneClass(stars: DigitsStars): string {
+  if (stars >= 2) return "text-success font-medium";
+  if (stars === 1) return "text-warning font-medium";
+  return "text-muted";
+}
 
 export function DigitsBoard(props: {
   puzzle: DigitsPuzzle;
   state: DigitsState;
   disabled: boolean;
+  isRevealed?: boolean;
   onChangeState: (next: DigitsState) => void;
   onSubmitClose?: () => void;
 }) {
@@ -37,7 +44,7 @@ export function DigitsBoard(props: {
     if (id === null) return null;
     return replay().slots.find((slot) => slot?.id === id) ?? null;
   });
-  const closestDerived = createMemo(() => closestDerivedSlot(replay().slots, props.puzzle.target));
+  const closestDerived = createMemo(() => closestDerivedTile(replay().slots, props.puzzle.target));
   const bankedDistance = createMemo(() =>
     props.state.bankedValue !== undefined
       ? Math.abs(props.state.bankedValue - props.puzzle.target)
@@ -121,17 +128,22 @@ export function DigitsBoard(props: {
   }
 
   const targetDeltaLine = createMemo(() => {
+    if (props.isRevealed) {
+      return { text: "Exact solution", tone: "text-muted font-medium" };
+    }
     if (replay().reachedTarget) {
       return { text: "★★★ Exact match", tone: "text-success font-semibold" };
     }
     const sel = selectedTile();
     if (sel) {
       const diffText = formatDigitsDiff(sel.value, props.puzzle.target);
-      const stars = sel.isDerived ? digitsStarsForDistance(Math.abs(sel.value - props.puzzle.target)) : 0;
+      const stars: DigitsStars = sel.isDerived
+        ? digitsStarsForDistance(Math.abs(sel.value - props.puzzle.target))
+        : 0;
       const starSuffix = stars > 0 ? ` · ${formatDigitsStars(stars)}` : "";
       return {
         text: `Selected ${sel.value} · ${diffText}${starSuffix}`,
-        tone: stars >= 2 ? "text-success font-medium" : stars === 1 ? "text-warning font-medium" : "text-muted",
+        tone: starToneClass(stars),
       };
     }
     const best = closestDerived();
@@ -140,12 +152,7 @@ export function DigitsBoard(props: {
       const starSuffix = best.stars > 0 ? ` · ${formatDigitsStars(best.stars)}` : "";
       return {
         text: `Closest: ${best.tile.value} · ${diffText}${starSuffix}`,
-        tone:
-          best.stars >= 2
-            ? "text-success font-medium"
-            : best.stars === 1
-              ? "text-warning font-medium"
-              : "text-muted",
+        tone: starToneClass(best.stars),
       };
     }
     return null;

@@ -28,8 +28,9 @@ export type DigitsStars = 0 | 1 | 2 | 3;
 
 export function digitsStarsForDistance(distance: number): DigitsStars {
   if (distance === 0) return 3;
-  if (distance > 0 && distance <= DIGITS_CLOSE_TWO_STARS) return 2;
-  if (distance > 0 && distance <= DIGITS_CLOSE_ONE_STAR) return 1;
+  if (distance < 0) return 0;
+  if (distance <= DIGITS_CLOSE_TWO_STARS) return 2;
+  if (distance <= DIGITS_CLOSE_ONE_STAR) return 1;
   return 0;
 }
 
@@ -71,20 +72,38 @@ function buildDigitsState(
   return next;
 }
 
-export function closestActiveDerivedValue(
-  puzzle: DigitsPuzzle,
-  tiles: ReadonlyArray<number | null>,
-): { value: number; distance: number } | null {
-  let best: { value: number; distance: number } | null = null;
-  for (let i = puzzle.numbers.length; i < tiles.length; i += 1) {
-    const val = tiles[i];
-    if (val === null || val === undefined) continue;
-    const distance = Math.abs(val - puzzle.target);
-    if (!best || distance <= best.distance) {
-      best = { value: val, distance };
+export function closestDerivedTile<T extends { id: number; value: number; isDerived: boolean }>(
+  slots: ReadonlyArray<T | null>,
+  target: number,
+): { tile: T; distance: number; stars: DigitsStars } | null {
+  let best: { tile: T; distance: number; stars: DigitsStars } | null = null;
+  for (const slot of slots) {
+    if (!slot || !slot.isDerived) continue;
+    const distance = Math.abs(slot.value - target);
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance && slot.id > best.tile.id)
+    ) {
+      best = { tile: slot, distance, stars: digitsStarsForDistance(distance) };
     }
   }
   return best;
+}
+
+export function closestActiveDerivedValue(
+  puzzle: DigitsPuzzle,
+  tiles: ReadonlyArray<number | null>,
+): { value: number; distance: number; stars: DigitsStars } | null {
+  const best = closestDerivedTile(
+    tiles.map((value, id) =>
+      value === null || value === undefined
+        ? null
+        : { id, value, isDerived: id >= puzzle.numbers.length },
+    ),
+    puzzle.target,
+  );
+  return best ? { value: best.tile.value, distance: best.distance, stars: best.stars } : null;
 }
 
 export function isSolvedDigitsLocked(puzzle: DigitsPuzzle, state: DigitsState): boolean {

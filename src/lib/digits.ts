@@ -1,23 +1,4 @@
-import {
-  DIGITS_CLOSE_ONE_STAR,
-  DIGITS_CLOSE_TWO_STARS,
-  digitsStarsForDistance,
-  digitsTierLabel,
-  formatDigitsDiff,
-  formatDigitsStars,
-  type DigitsStars,
-} from "../puzzles";
 import type { DigitsOp, DigitsPuzzle, DigitsStep } from "./games";
-
-export {
-  DIGITS_CLOSE_ONE_STAR,
-  DIGITS_CLOSE_TWO_STARS,
-  digitsStarsForDistance,
-  digitsTierLabel,
-  formatDigitsDiff,
-  formatDigitsStars,
-  type DigitsStars,
-};
 
 export const DIGITS_MAX_STEPS = 5;
 export const DIGITS_MAX_INTERMEDIATE = 1_000_000_000_000;
@@ -26,25 +7,6 @@ export interface DigitsSlotTile {
   id: number;
   value: number;
   isDerived: boolean;
-}
-
-export function closestDerivedSlot(
-  slots: ReadonlyArray<DigitsSlotTile | null>,
-  target: number,
-): { tile: DigitsSlotTile; distance: number; stars: DigitsStars } | null {
-  let best: { tile: DigitsSlotTile; distance: number; stars: DigitsStars } | null = null;
-  for (const slot of slots) {
-    if (!slot || !slot.isDerived) continue;
-    const distance = Math.abs(slot.value - target);
-    if (!best || distance < best.distance || (distance === best.distance && slot.id > best.tile.id)) {
-      best = {
-        tile: slot,
-        distance,
-        stars: digitsStarsForDistance(distance),
-      };
-    }
-  }
-  return best;
 }
 
 export interface ReplayedDigitsStep {

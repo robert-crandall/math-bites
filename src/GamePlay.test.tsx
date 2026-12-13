@@ -892,6 +892,47 @@ describe("Math Bites gameplay flows", () => {
 
     expect(host2.textContent).toContain("✓ Solved · ★★☆ Within 10");
     expect(host2.textContent).toContain("Banked 100 (4 under)");
+    expect(host2.querySelector("[data-target-delta]")?.textContent).toBe("Exact solution");
     expect(host2.querySelector('button[aria-label="Tile 104, Exact"]')).not.toBeNull();
+
+    // Corrupt solved Digits state stays locked with plain "✓ Solved" (not unearned "★★★ Exact")
+    dispose();
+    host2.remove();
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      `${PROGRESS_KEY_PREFIX}${puzzle.id}`,
+      JSON.stringify({
+        v: 1,
+        rev: 3,
+        status: "solved",
+        stateData: { steps: [], bankedValue: 999999 },
+        hintsUsed: 0,
+        checksUsed: 0,
+        solvedOn: "2026-03-08",
+        completedAt: "2026-03-08T12:00:00Z",
+        updatedAt: "2026-03-08T12:00:00Z",
+      }),
+    );
+    const store3 = createProgressStore(window.localStorage);
+    const host3 = document.createElement("div");
+    document.body.appendChild(host3);
+    dispose = render(
+      () => (
+        <ToastProvider>
+          <GamePlayView
+            puzzle={puzzle}
+            session={store3.buildSession(puzzle)}
+            store={store3}
+            loadingNext={false}
+            onUpdateSession={() => {}}
+            onPlayNext={() => {}}
+            onBack={() => {}}
+          />
+        </ToastProvider>
+      ),
+      host3,
+    );
+    flush();
+    expect(host3.querySelector("h2")?.textContent).toBe("✓ Solved");
   });
 });

@@ -35,6 +35,7 @@ import {
   parseDigitsPuzzle,
   parseDigitsState,
   PlayError,
+  replayDigitsStrict,
 } from "../puzzles";
 import { CrossmathBoard } from "./boards/CrossmathBoard";
 import { DigitsBoard } from "./boards/DigitsBoard";
@@ -122,15 +123,15 @@ export function GamePlayView(props: {
     if (!puzzle) return null;
     const state = parseDigitsState(props.session.progress.stateData, puzzle);
     if (!state) return null;
+    const replay = replayDigitsStrict(puzzle, state.steps);
+    const reachedTarget = replay.ok && replay.value.reachedTarget;
     const banked = state.bankedValue;
     const bankedInfo =
       banked !== undefined
         ? (() => {
-            const distance = Math.abs(banked - puzzle.target);
-            const stars = digitsStarsForDistance(distance);
+            const stars = digitsStarsForDistance(Math.abs(banked - puzzle.target));
             return {
               value: banked,
-              distance,
               stars,
               starsText: formatDigitsStars(stars),
               diffText: formatDigitsDiff(banked, puzzle.target),
@@ -141,6 +142,7 @@ export function GamePlayView(props: {
     return {
       puzzle,
       state,
+      reachedTarget,
       lockedWhenSolved: isSolvedDigitsLocked(puzzle, state),
       bankedInfo,
     };
@@ -200,11 +202,11 @@ export function GamePlayView(props: {
     setHintNote(null);
     const res = runAction({ action: "submit_close" });
     if (!res) return;
-    const p = parseDigitsPuzzle(res.session.puzzleData);
-    const st = p ? parseDigitsState(res.session.progress.stateData, p) : null;
-    if (p && st?.bankedValue !== undefined) {
-      const stars = formatDigitsStars(digitsStarsForDistance(Math.abs(st.bankedValue - p.target)));
-      toast.showToast(`Banked ${st.bankedValue} (${stars}) - keep trying for exact, or move on`);
+    const banked = digitsSummary()?.bankedInfo;
+    if (banked) {
+      toast.showToast(
+        `Banked ${banked.value} (${banked.starsText}) - keep trying for exact, or move on`,
+      );
     }
   }
 
@@ -333,7 +335,7 @@ export function GamePlayView(props: {
     if (ds.state.revealed && ds.bankedInfo) {
       return `✓ Solved · ${ds.bankedInfo.starsText} ${ds.bankedInfo.tierLabel}`;
     }
-    return "✓ Solved · ★★★ Exact";
+    return ds.reachedTarget ? "✓ Solved · ★★★ Exact" : "✓ Solved";
   });
 
   const revealButtonLabel = createMemo(() => {
@@ -593,6 +595,10 @@ export function GamePlayView(props: {
                   puzzle={props.session.puzzleData as DigitsPuzzle}
                   state={effectiveState() as DigitsState}
                   disabled={isLocked()}
+                  isRevealed={
+                    props.session.progress.status === "given_up" ||
+                    Boolean(digitsSummary()?.state.revealed)
+                  }
                   onChangeState={handleStateChange}
                   onSubmitClose={handleSubmitClose}
                 />

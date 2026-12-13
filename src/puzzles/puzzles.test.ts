@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 import {
   ALL_GAME_TYPES,
   applyPlayAction,
+  closestActiveDerivedValue,
+  closestDerivedTile,
   dedupePayload,
+  digitsStarsForDistance,
   evaluateEquationStr,
   evaluateEquationTokens,
   evaluateMake1Tokens,
@@ -585,6 +588,57 @@ describe("all 8 games verification & gameplay", () => {
     expect(validateStateForPuzzle("digits", p, { steps: [], bankedValue: 104 })).toBeNull();
     expect(validateStateForPuzzle("digits", p, { steps: s.steps, bankedValue: 100 })).toBeNull();
     expect(validateStateForPuzzle("digits", p, { steps: [], revealed: true })).toBeNull();
+
+    // Star cutoff boundaries (0, 1, 10, 11, 25, 26) and banking at exact distance 25 vs 26
+    expect(
+      [-1, 0, 1, 10, 11, 25, 26].map((d) => [d, digitsStarsForDistance(d)]),
+    ).toEqual([
+      [-1, 0],
+      [0, 3],
+      [1, 2],
+      [10, 2],
+      [11, 1],
+      [25, 1],
+      [26, 0],
+    ]);
+
+    const p25 = { numbers: [2, 4, 5, 8, 12, 20], target: 105 };
+    const [b25] = applyPlayAction("digits", p25, s, { steps: [{ left: 5, op: "*", right: 1 }] }, {
+      action: "submit_close",
+    }); // 20 * 4 = 80 (distance 25 -> accepted)
+    expect(b25).toEqual({ steps: [{ left: 5, op: "*", right: 1 }], bankedValue: 80 });
+
+    const p26 = { numbers: [2, 4, 5, 8, 12, 20], target: 106 };
+    expect(() =>
+      applyPlayAction("digits", p26, s, { steps: [{ left: 5, op: "*", right: 1 }] }, {
+        action: "submit_close",
+      }),
+    ).toThrow(PlayError); // distance 26 -> rejected
+
+    // Multi-candidate derived tile selection: ignores closer starting tile, breaks equidistant ties toward newest
+    const pTie = { numbers: [4, 6, 8, 10, 15, 99], target: 100 }; // starting tile 99 is distance 1 (must be ignored)
+    const tieSteps = [
+      { left: 3, op: "*" as const, right: 2 }, // 10 * 8 = 80 (id 6, dist 20)
+      { left: 4, op: "*" as const, right: 1 }, // 15 * 6 = 90 (id 7, dist 10)
+    ];
+    const tieReplay = replayDigitsStrict(pTie, tieSteps);
+    expect(tieReplay.ok).toBe(true);
+    if (tieReplay.ok) {
+      expect(closestActiveDerivedValue(pTie, tieReplay.value.tiles)).toEqual({
+        value: 90,
+        distance: 10,
+        stars: 2,
+      });
+    }
+    const equidistantSlots = [
+      { id: 0, value: 99, isDerived: false },
+      { id: 6, value: 95, isDerived: true },
+      { id: 7, value: 105, isDerived: true },
+    ];
+    expect(closestDerivedTile(equidistantSlots, 100)?.tile.value).toBe(105);
+    expect(
+      closestActiveDerivedValue(pTie, [99, null, null, null, null, null, 95, 105])?.value,
+    ).toBe(105);
   });
 
   it("make_1: difficulty counts, precedence, rational sqrt, overflow, and alternate solve", () => {

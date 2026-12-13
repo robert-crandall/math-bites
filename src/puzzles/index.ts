@@ -78,8 +78,8 @@ export { scoreNerdleGuess } from "./nerdle.ts";
 export { boxDims } from "./sudoku.ts";
 export {
   closestActiveDerivedValue,
+  closestDerivedTile,
   DIGITS_CLOSE_ONE_STAR,
-  DIGITS_CLOSE_TWO_STARS,
   digitsStarsForDistance,
   digitsTierLabel,
   evalDigitsStepStrict,
