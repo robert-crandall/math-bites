@@ -345,4 +345,107 @@ describe("LocalProgressStore", () => {
       ),
     ).toThrow(PlayError);
   });
+
+  it("keeps banked Digits close solves open to chase exact, locks on exact or reveal, and stays locked on corrupt solved state", () => {
+    const backing = makeFakeStorage();
+    const store = createProgressStore(backing);
+    const digitsPuzzle: LoadedPuzzle = {
+      id: "digits-bank-1",
+      gameType: "digits",
+      difficulty: "easy",
+      title: "Clean Hundred",
+      authorNote: null,
+      tags: [],
+      puzzleData: { numbers: [2, 4, 5, 8, 12, 20], target: 104 },
+      solutionData: {
+        steps: [
+          { left: 5, op: "*", right: 2 },
+          { left: 6, op: "+", right: 1 },
+        ],
+      },
+    };
+    const catalog: CatalogEntry[] = [
+      { id: digitsPuzzle.id, gameType: "digits", difficulty: "easy", title: "Clean Hundred" },
+      { id: "digits-next", gameType: "digits", difficulty: "easy", title: "Next" },
+    ];
+
+    // Step 1: 20 * 5 = 100 (4 under -> 2 stars), then bank it
+    store.applyAction(
+      digitsPuzzle,
+      { action: "save_state", stateData: { steps: [{ left: 5, op: "*", right: 2 }] } },
+      "2026-03-08",
+    );
+    const { session: bankedSession } = store.applyAction(
+      digitsPuzzle,
+      { action: "submit_close" },
+      "2026-03-08",
+    );
+    expect(bankedSession.progress.status).toBe("solved");
+    expect(bankedSession.solution).toBeNull(); // still chasing exact; solution not leaked
+
+    // Counts as solved in overview & skipped by pickNextPuzzleId
+    const overview = store.getOverview(catalog, "2026-03-08");
+    expect(overview.stats.totalSolved).toBe(1);
+    expect(overview.stats.solvedToday).toBe(1);
+    expect(overview.resumePuzzle).toBeNull();
+    expect(store.pickNextPuzzleId(catalog, { gameType: "digits", rng: () => 0 })).toBe("digits-next");
+
+    // Reset + UndoReset work while banked and preserve bankedValue
+    const { rev: resetRev, session: afterReset } = store.applyAction(
+      digitsPuzzle,
+      { action: "reset" },
+      "2026-03-08",
+    );
+    expect(afterReset.progress.stateData).toEqual({ steps: [], bankedValue: 100 });
+    const restored = store.undoReset(
+      digitsPuzzle,
+      afterReset.previousStateData,
+      resetRev,
+      "2026-03-08",
+    );
+    expect(restored.progress.stateData).toEqual({
+      steps: [{ left: 5, op: "*", right: 2 }],
+      bankedValue: 100,
+    });
+
+    // Reaching exact locks the puzzle and exposes solution while preserving original solvedOn
+    const { session: exactSession } = store.applyAction(
+      digitsPuzzle,
+      {
+        action: "save_state",
+        stateData: {
+          steps: [
+            { left: 5, op: "*", right: 2 },
+            { left: 6, op: "+", right: 1 },
+          ],
+        },
+      },
+      "2026-03-09",
+    );
+    expect(exactSession.progress.solvedOn).toBe("2026-03-08");
+    expect(exactSession.solution).toEqual(digitsPuzzle.solutionData);
+    expect(() =>
+      store.applyAction(digitsPuzzle, { action: "reset" }, "2026-03-09"),
+    ).toThrow(PlayError);
+
+    // Corrupt solved Digits state stays locked rather than silently reopening
+    backing.setItem(
+      `${PROGRESS_KEY_PREFIX}${digitsPuzzle.id}`,
+      JSON.stringify({
+        v: 1,
+        rev: 9,
+        status: "solved",
+        stateData: { steps: [], bankedValue: 999999 },
+        hintsUsed: 0,
+        checksUsed: 0,
+        solvedOn: "2026-03-08",
+        completedAt: "2026-03-08T12:00:00Z",
+        updatedAt: "2026-03-08T12:00:00Z",
+      }),
+    );
+    expect(store.buildSession(digitsPuzzle).solution).toEqual(digitsPuzzle.solutionData);
+    expect(() =>
+      store.applyAction(digitsPuzzle, { action: "reset" }, "2026-03-09"),
+    ).toThrow(PlayError);
+  });
 });

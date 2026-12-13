@@ -5,7 +5,10 @@ import {
   applyPlayAction,
   initialState,
   isPlainObject,
+  isSolvedDigitsLocked,
   isTerminalStatus,
+  parseDigitsPuzzle,
+  parseDigitsState,
   PlayError,
   validateStateForPuzzle,
   type CatalogEntry,
@@ -413,6 +416,18 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
     return topBucket[chosenIndex].id;
   }
 
+  function isPuzzleLocked(puzzle: LoadedPuzzle, rec: StoredProgressRecord | null): boolean {
+    if (!rec) return false;
+    if (rec.status === "given_up") return true;
+    if (rec.status !== "solved") return false;
+    if (puzzle.gameType !== "digits") return true;
+    const digitsPuzzle = parseDigitsPuzzle(puzzle.puzzleData);
+    if (!digitsPuzzle) return true;
+    const digitsState = parseDigitsState(rec.stateData, digitsPuzzle);
+    if (!digitsState) return true;
+    return isSolvedDigitsLocked(digitsPuzzle, digitsState);
+  }
+
   function safeStateForPuzzle(puzzle: LoadedPuzzle, rec: StoredProgressRecord | null): unknown {
     if (!rec) return initialState(puzzle.gameType, puzzle.puzzleData);
     const validated = validateStateForPuzzle(puzzle.gameType, puzzle.puzzleData, rec.stateData);
@@ -429,7 +444,7 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
     },
   ): PlaySessionResponse {
     const status: ProgressStatus = rec?.status ?? "in_progress";
-    const terminal = isTerminalStatus(status);
+    const locked = isPuzzleLocked(puzzle, rec);
     return {
       puzzle: toSummary(puzzle, {
         authorNote: puzzle.authorNote,
@@ -449,7 +464,7 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
         completedAt: rec?.completedAt ?? null,
         updatedAt: rec?.updatedAt ?? null,
       },
-      solution: terminal ? puzzle.solutionData : null,
+      solution: locked ? puzzle.solutionData : null,
       wrongCells: extras?.wrongCells ?? null,
       hintMessage: extras?.hintMessage ?? null,
       previousStateData: extras?.previousStateData ?? null,
@@ -467,7 +482,7 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
     expectedRev?: number,
   ): { session: PlaySessionResponse; rev: number } {
     const existing = readRecord(puzzle.id);
-    if (existing && isTerminalStatus(existing.status)) {
+    if (isPuzzleLocked(puzzle, existing)) {
       throw PlayError.conflict("puzzle is already complete");
     }
     if (expectedRev !== undefined && (existing?.rev ?? 0) !== expectedRev) {
@@ -486,13 +501,10 @@ export function createProgressStore(backingStorage?: StorageLike): LocalProgress
     const nowIso = new Date().toISOString();
     const solvedOn =
       outcome.status === "solved"
-        ? isValidCalendarDate(localDate)
-          ? localDate
-          : nowIso.slice(0, 10)
+        ? (existing?.solvedOn ?? (isValidCalendarDate(localDate) ? localDate : nowIso.slice(0, 10)))
         : (existing?.solvedOn ?? null);
-    const completedAt = isTerminalStatus(outcome.status)
-      ? nowIso
-      : (existing?.completedAt ?? null);
+    const completedAt =
+      existing?.completedAt ?? (isTerminalStatus(outcome.status) ? nowIso : null);
 
     const nextRecord: StoredProgressRecord = {
       v: 1,

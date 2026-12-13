@@ -44,7 +44,7 @@ export function allowedActions(gameType: GameType): string[] {
     case "equation_search":
       return ["select_line", "hint", "give_up"];
     case "digits":
-      return ["save_state", "hint", "reset", "give_up"];
+      return ["save_state", "submit_close", "hint", "reset", "give_up"];
     case "crossmath":
     case "no_touch":
     case "kenken":
@@ -106,6 +106,7 @@ export class PlayError extends Error {
 
 export type PlayAction =
   | { action: "save_state"; stateData: unknown }
+  | { action: "submit_close" }
   | { action: "submit_guess"; guess: string; guessIndex: number }
   | { action: "select_line"; start: [number, number]; end: [number, number] }
   | { action: "check" }
@@ -264,6 +265,8 @@ export interface DigitsSolution {
 
 export interface DigitsState {
   steps: DigitsStep[];
+  bankedValue?: number;
+  revealed?: boolean;
 }
 
 export interface Make1Puzzle {

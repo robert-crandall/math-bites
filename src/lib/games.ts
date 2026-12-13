@@ -119,9 +119,10 @@ export const GAME_LIST: GameMeta[] = [
     glyph: "⊕",
     tagline: "Combine tiles to hit the target",
     rules: [
-      "Start with 6 numbers and combine any subset with +, −, ×, and ÷ to hit the exact target.",
+      "Start with 6 numbers and combine any subset with +, −, ×, and ÷ to hit (or get close to) the target.",
       "Tap a tile, pick an operator, then tap a second tile to merge them into a new tile.",
       "Every step must stay a positive whole number (exact division only) and tiles cannot be reused.",
+      "Scoring: exact = ★★★ (auto-solves), within 10 = ★★☆, within 25 = ★☆☆. Bank a close tile and keep trying for exact or move on.",
       "Use Undo to step back one merge at a time.",
     ],
   },

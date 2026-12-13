@@ -76,7 +76,21 @@ export * from "./types.ts";
 export * from "./expr.ts";
 export { scoreNerdleGuess } from "./nerdle.ts";
 export { boxDims } from "./sudoku.ts";
-export { evalDigitsStepStrict, replayDigitsStrict } from "./digits.ts";
+export {
+  closestActiveDerivedValue,
+  DIGITS_CLOSE_ONE_STAR,
+  DIGITS_CLOSE_TWO_STARS,
+  digitsStarsForDistance,
+  digitsTierLabel,
+  evalDigitsStepStrict,
+  formatDigitsDiff,
+  formatDigitsStars,
+  isSolvedDigitsLocked,
+  parseDigitsPuzzle,
+  parseDigitsState,
+  replayDigitsStrict,
+  type DigitsStars,
+} from "./digits.ts";
 export { evaluateMake1Tokens, lexMake1Expression, expectedMake1NumberCount } from "./make1.ts";
 
 export function verifyPuzzle(

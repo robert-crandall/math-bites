@@ -498,6 +498,95 @@ describe("all 8 games verification & gameplay", () => {
     expect(validateStateForPuzzle("digits", reordered, { steps: [{ left: 5, op: "-", right: 0 }] })).toBeNull();
   });
 
+  it("digits: close-enough banking (1-25), upgrades, preservation across actions, and exact/reveal locking", () => {
+    const p = { numbers: [2, 4, 5, 8, 12, 20], target: 104 };
+    const s = {
+      steps: [
+        { left: 5, op: "*", right: 2 }, // 20 * 5 = 100 (id 6)
+        { left: 6, op: "+", right: 1 }, // 100 + 4 = 104 (id 7)
+      ],
+    };
+
+    // Cannot bank before producing a derived tile within 25
+    expect(() =>
+      applyPlayAction("digits", p, s, { steps: [] }, { action: "submit_close" }),
+    ).toThrow(PlayError);
+
+    // 12 * 8 = 96 (8 under -> 2 stars) and 20 * 4 = 80 (24 under -> 1 star)
+    const [afterOneStarMove] = applyPlayAction("digits", p, s, { steps: [] }, {
+      action: "save_state",
+      stateData: { steps: [{ left: 5, op: "*", right: 1 }] }, // 20 * 4 = 80 (24 under)
+    });
+    const [banked1, out1] = applyPlayAction("digits", p, s, afterOneStarMove, {
+      action: "submit_close",
+    });
+    expect(out1.status).toBe("solved");
+    expect(banked1).toEqual({
+      steps: [{ left: 5, op: "*", right: 1 }],
+      bankedValue: 80,
+    });
+
+    // Rejects banking equal or worse distance
+    expect(() =>
+      applyPlayAction("digits", p, s, banked1, { action: "submit_close" }),
+    ).toThrow(PlayError);
+
+    // Rejects client-supplied bankedValue through save_state
+    expect(() =>
+      applyPlayAction("digits", p, s, banked1, {
+        action: "save_state",
+        stateData: { steps: [], bankedValue: 103 },
+      }),
+    ).toThrow(PlayError);
+
+    // Reset preserves bankedValue and keeps solved status
+    const [afterReset, resetOut] = applyPlayAction("digits", p, s, banked1, { action: "reset" });
+    expect(resetOut.status).toBe("solved");
+    expect(afterReset).toEqual({ steps: [], bankedValue: 80 });
+    expect(resetOut.previousStateData).toEqual({ steps: [{ left: 5, op: "*", right: 1 }] });
+
+    // Hint preserves bankedValue when not yet exact
+    const [afterHint, hintOut] = applyPlayAction("digits", p, s, afterReset, { action: "hint" });
+    expect(hintOut.status).toBe("solved");
+    expect(afterHint).toEqual({
+      steps: [{ left: 5, op: "*", right: 2 }], // 20 * 5 = 100 (4 under -> 2 stars)
+      bankedValue: 80,
+    });
+
+    // Upgrading banked score to strictly closer 2-star tile (100, 4 under)
+    const [banked2, out2] = applyPlayAction("digits", p, s, afterHint, {
+      action: "submit_close",
+    });
+    expect(out2.status).toBe("solved");
+    expect(banked2).toEqual({
+      steps: [{ left: 5, op: "*", right: 2 }],
+      bankedValue: 100,
+    });
+
+    // Reveal after banking sets revealed: true and preserves banked solve
+    const [revealed, revOut] = applyPlayAction("digits", p, s, banked2, { action: "give_up" });
+    expect(revOut.status).toBe("solved");
+    expect(revealed).toEqual({
+      steps: [{ left: 5, op: "*", right: 2 }],
+      bankedValue: 100,
+      revealed: true,
+    });
+
+    // Reaching exact clears bankedValue
+    const [exactState, exactOut] = applyPlayAction("digits", p, s, banked2, {
+      action: "save_state",
+      stateData: { steps: s.steps },
+    });
+    expect(exactOut.status).toBe("solved");
+    expect(exactState).toEqual({ steps: s.steps });
+
+    // Validation rejects out-of-range bankedValue, exact bankedValue, and revealed without bank
+    expect(validateStateForPuzzle("digits", p, { steps: [], bankedValue: 78 })).toBeNull();
+    expect(validateStateForPuzzle("digits", p, { steps: [], bankedValue: 104 })).toBeNull();
+    expect(validateStateForPuzzle("digits", p, { steps: s.steps, bankedValue: 100 })).toBeNull();
+    expect(validateStateForPuzzle("digits", p, { steps: [], revealed: true })).toBeNull();
+  });
+
   it("make_1: difficulty counts, precedence, rational sqrt, overflow, and alternate solve", () => {
     const p = { numbers: [4, 6, 8, 10] };
     const s = { expression: "(10 - 8) / (6 - 4)" };
