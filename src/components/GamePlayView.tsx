@@ -26,7 +26,17 @@ import type {
 } from "../lib/games";
 import { formatEquationDisplay, gameMeta, localDateISO } from "../lib/games";
 import type { LocalProgressStore } from "../lib/storage";
-import { PlayError } from "../puzzles";
+import {
+  digitsStarsForDistance,
+  digitsTierLabel,
+  formatDigitsDiff,
+  formatDigitsStars,
+  isSolvedDigitsLocked,
+  parseDigitsPuzzle,
+  parseDigitsState,
+  PlayError,
+  replayDigitsStrict,
+} from "../puzzles";
 import { CrossmathBoard } from "./boards/CrossmathBoard";
 import { DigitsBoard } from "./boards/DigitsBoard";
 import { EquationSearchBoard } from "./boards/EquationSearchBoard";
@@ -36,6 +46,37 @@ import { MiniSudokuBoard } from "./boards/MiniSudokuBoard";
 import { NerdleBoard } from "./boards/NerdleBoard";
 import { NoTouchBoard } from "./boards/NoTouchBoard";
 import { useToast } from "./UndoToast";
+
+function summarizeDigitsSession(session: PlaySessionResponse) {
+  if (session.puzzle.gameType !== "digits") return null;
+  const puzzle = parseDigitsPuzzle(session.puzzleData);
+  if (!puzzle) return null;
+  const state = parseDigitsState(session.progress.stateData, puzzle);
+  if (!state) return null;
+  const replay = replayDigitsStrict(puzzle, state.steps);
+  const reachedTarget = replay.ok && replay.value.reachedTarget;
+  const banked = state.bankedValue;
+  const bankedInfo =
+    banked !== undefined
+      ? (() => {
+          const stars = digitsStarsForDistance(Math.abs(banked - puzzle.target));
+          return {
+            value: banked,
+            stars,
+            starsText: formatDigitsStars(stars),
+            diffText: formatDigitsDiff(banked, puzzle.target),
+            tierLabel: digitsTierLabel(stars),
+          };
+        })()
+      : null;
+  return {
+    puzzle,
+    state,
+    reachedTarget,
+    lockedWhenSolved: isSolvedDigitsLocked(puzzle, state),
+    bankedInfo,
+  };
+}
 
 export function GamePlayView(props: {
   puzzle: LoadedPuzzle;
@@ -107,10 +148,19 @@ export function GamePlayView(props: {
     props.onBack();
   }
 
-  const isTerminal = createMemo(
-    () => props.session.progress.status === "solved" || props.session.progress.status === "given_up",
-  );
+  const digitsSummary = createMemo(() => summarizeDigitsSession(props.session));
+
   const isSolved = createMemo(() => props.session.progress.status === "solved");
+  const isLocked = createMemo(() => {
+    const status = props.session.progress.status;
+    if (status === "given_up") return true;
+    if (status !== "solved") return false;
+    const ds = digitsSummary();
+    return ds ? ds.lockedWhenSolved : true;
+  });
+  const isBankedOpen = createMemo(
+    () => isSolved() && !isLocked() && digitsSummary()?.bankedInfo !== null,
+  );
   const allows = (action: string) => props.session.allowedActions.includes(action);
 
   function runAction(action: PlayAction): { session: PlaySessionResponse; rev: number } | null {
@@ -139,13 +189,27 @@ export function GamePlayView(props: {
   }
 
   function handleStateChange(nextState: unknown, opts?: { preserveFeedback?: boolean }) {
-    if (isTerminal()) return;
+    if (isLocked()) return;
     if (!opts?.preserveFeedback) {
       setWrongCells(new Set<string>());
       setHintNote(null);
     }
     setConfirmGiveUp(false);
     runAction({ action: "save_state", stateData: nextState });
+  }
+
+  function handleSubmitClose() {
+    if (isLocked()) return;
+    setConfirmGiveUp(false);
+    setHintNote(null);
+    const res = runAction({ action: "submit_close" });
+    if (!res) return;
+    const banked = summarizeDigitsSession(res.session)?.bankedInfo;
+    if (banked) {
+      toast.showToast(
+        `Banked ${banked.value} (${banked.starsText}) - keep trying for exact, or move on`,
+      );
+    }
   }
 
   async function handleSubmitGuess(guess: string, guessIndex: number): Promise<boolean> {
@@ -164,7 +228,7 @@ export function GamePlayView(props: {
   }
 
   function handleCheck() {
-    if (isTerminal()) return;
+    if (isLocked()) return;
     setConfirmGiveUp(false);
     const res = runAction({ action: "check" });
     if (!res) return;
@@ -184,7 +248,7 @@ export function GamePlayView(props: {
   }
 
   function handleHint() {
-    if (isTerminal()) return;
+    if (isLocked()) return;
     setConfirmGiveUp(false);
     const res = runAction({ action: "hint" });
     if (!res) return;
@@ -195,7 +259,7 @@ export function GamePlayView(props: {
   }
 
   function handleReset() {
-    if (isTerminal()) return;
+    if (isLocked()) return;
     setConfirmGiveUp(false);
     const puzzle = props.puzzle;
     const res = runAction({ action: "reset" });
@@ -216,7 +280,7 @@ export function GamePlayView(props: {
   }
 
   function handleGiveUp() {
-    if (isTerminal()) return;
+    if (isLocked()) return;
     if (!confirmGiveUp()) {
       setConfirmGiveUp(true);
       return;
@@ -244,10 +308,11 @@ export function GamePlayView(props: {
     return null;
   });
 
-  // When a board game is given up, display the verified solution on the board so the player sees it.
+  // When a board game is given up (or Digits exact solution is revealed after banking), display the verified solution on the board.
   const effectiveState = createMemo(() => {
     const sess = props.session;
-    if (sess.progress.status === "given_up" && sess.solution) {
+    const ds = digitsSummary();
+    if (sess.solution && (sess.progress.status === "given_up" || Boolean(ds?.state.revealed))) {
       const gt = sess.puzzle.gameType;
       if (gt === "mini_sudoku" || gt === "kenken") {
         return { grid: (sess.solution as { grid: number[][] }).grid };
@@ -263,6 +328,24 @@ export function GamePlayView(props: {
       }
     }
     return sess.progress.stateData;
+  });
+
+  const completionHeading = createMemo(() => {
+    if (!isSolved()) return "Solution revealed";
+    const ds = digitsSummary();
+    if (!ds) return "✓ Solved";
+    if (ds.state.revealed && ds.bankedInfo) {
+      return `✓ Solved · ${ds.bankedInfo.starsText} ${ds.bankedInfo.tierLabel}`;
+    }
+    return ds.reachedTarget ? "✓ Solved · ★★★ Exact" : "✓ Solved";
+  });
+
+  const revealButtonLabel = createMemo(() => {
+    const banked = isBankedOpen() ? digitsSummary()?.bankedInfo : null;
+    if (confirmGiveUp()) {
+      return banked ? `Confirm reveal (keeps ${banked.starsText})` : "Confirm reveal";
+    }
+    return banked ? "Reveal exact" : "Reveal";
   });
 
   return (
@@ -298,7 +381,7 @@ export function GamePlayView(props: {
       </header>
 
       <main class="flex-1 mx-auto w-full max-w-lg px-3.5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex flex-col items-center gap-3">
-        <Show when={!isTerminal()}>
+        <Show when={!isLocked()}>
           <div class="flex flex-wrap items-center justify-center gap-1.5 w-full">
             <Show when={allows("hint")}>
               <button
@@ -336,7 +419,7 @@ export function GamePlayView(props: {
                 ]}
                 onClick={handleGiveUp}
               >
-                {confirmGiveUp() ? "Confirm reveal" : "Reveal"}
+                {revealButtonLabel()}
               </button>
             </Show>
           </div>
@@ -370,7 +453,36 @@ export function GamePlayView(props: {
           )}
         </Show>
 
-        <Show when={isTerminal()}>
+        <Show when={isBankedOpen() ? digitsSummary()?.bankedInfo : null}>
+          {(banked) => (
+            <section
+              class="w-full max-w-sm rounded-2xl border border-success/40 bg-success/10 px-3.5 py-2.5 flex items-center justify-between gap-3"
+              role="status"
+            >
+              <div class="min-w-0 text-left">
+                <div class="text-sm font-bold tabular-nums text-base-content">
+                  ✓ Banked {banked().value} · {banked().diffText} ({banked().starsText})
+                </div>
+                <div class="text-xs text-muted">Keep trying for exact (★★★), or move on.</div>
+              </div>
+              <button
+                type="button"
+                disabled={props.loadingNext}
+                class="btn btn-primary btn-sm font-bold shrink-0 touch-manipulation"
+                onClick={() => props.onPlayNext(props.session.puzzle.id)}
+              >
+                <Show
+                  when={!props.loadingNext}
+                  fallback={<span class="loading loading-spinner loading-xs" />}
+                >
+                  Next Puzzle →
+                </Show>
+              </button>
+            </section>
+          )}
+        </Show>
+
+        <Show when={isLocked()}>
           <section
             class={[
               "w-full max-w-sm rounded-2xl border p-4 flex flex-col gap-3 text-center",
@@ -381,9 +493,14 @@ export function GamePlayView(props: {
             role="status"
           >
             <div class="flex flex-col gap-0.5">
-              <h2 class="text-lg font-extrabold tracking-tight">
-                {isSolved() ? "✓ Solved" : "Solution revealed"}
-              </h2>
+              <h2 class="text-lg font-extrabold tracking-tight">{completionHeading()}</h2>
+              <Show when={digitsSummary()?.state.revealed ? digitsSummary()?.bankedInfo : null}>
+                {(banked) => (
+                  <p class="text-xs text-muted tabular-nums">
+                    Banked {banked().value} ({banked().diffText}) · Exact solution shown below
+                  </p>
+                )}
+              </Show>
               <Show when={solutionRevealText()}>
                 {(text) => (
                   <p class="font-mono font-bold text-base text-base-content">{text()}</p>
@@ -426,7 +543,7 @@ export function GamePlayView(props: {
                   puzzle={props.session.puzzleData as MiniSudokuPuzzle}
                   state={effectiveState() as MiniSudokuState}
                   wrongCells={wrongCells()}
-                  disabled={isTerminal()}
+                  disabled={isLocked()}
                   onChangeState={handleStateChange}
                 />
               </Match>
@@ -435,7 +552,7 @@ export function GamePlayView(props: {
                   puzzle={props.session.puzzleData as KenKenPuzzle}
                   state={effectiveState() as KenKenState}
                   wrongCells={wrongCells()}
-                  disabled={isTerminal()}
+                  disabled={isLocked()}
                   onChangeState={handleStateChange}
                 />
               </Match>
@@ -443,7 +560,7 @@ export function GamePlayView(props: {
                 <NerdleBoard
                   puzzle={props.session.puzzleData as NerdlePuzzle}
                   state={effectiveState() as NerdleState}
-                  disabled={isTerminal()}
+                  disabled={isLocked()}
                   submitting={false}
                   onSubmitGuess={handleSubmitGuess}
                 />
@@ -453,7 +570,7 @@ export function GamePlayView(props: {
                   puzzle={props.session.puzzleData as CrossmathPuzzle}
                   state={effectiveState() as CrossmathState}
                   wrongCells={wrongCells()}
-                  disabled={isTerminal()}
+                  disabled={isLocked()}
                   onChangeState={handleStateChange}
                 />
               </Match>
@@ -462,7 +579,7 @@ export function GamePlayView(props: {
                   puzzle={props.session.puzzleData as NoTouchPuzzle}
                   state={effectiveState() as NoTouchState}
                   wrongCells={wrongCells()}
-                  disabled={isTerminal()}
+                  disabled={isLocked()}
                   onChangeState={handleStateChange}
                 />
               </Match>
@@ -470,7 +587,7 @@ export function GamePlayView(props: {
                 <EquationSearchBoard
                   puzzle={props.session.puzzleData as EquationSearchPuzzle}
                   state={effectiveState() as EquationSearchState}
-                  disabled={isTerminal()}
+                  disabled={isLocked()}
                   submitting={false}
                   onSelectLine={handleSelectLine}
                 />
@@ -479,15 +596,20 @@ export function GamePlayView(props: {
                 <DigitsBoard
                   puzzle={props.session.puzzleData as DigitsPuzzle}
                   state={effectiveState() as DigitsState}
-                  disabled={isTerminal()}
+                  disabled={isLocked()}
+                  isRevealed={
+                    props.session.progress.status === "given_up" ||
+                    Boolean(digitsSummary()?.state.revealed)
+                  }
                   onChangeState={handleStateChange}
+                  onSubmitClose={handleSubmitClose}
                 />
               </Match>
               <Match when={props.session.puzzle.gameType === "make_1"}>
                 <Make1Board
                   puzzle={props.session.puzzleData as Make1Puzzle}
                   state={effectiveState() as Make1State}
-                  disabled={isTerminal()}
+                  disabled={isLocked()}
                   onChangeState={handleStateChange}
                 />
               </Match>

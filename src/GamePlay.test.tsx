@@ -2,6 +2,8 @@ import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "./components/AppShell";
+import { GamePlayView } from "./components/GamePlayView";
+import { ToastProvider } from "./components/UndoToast";
 import { CrossmathBoard } from "./components/boards/CrossmathBoard";
 import { DigitsBoard } from "./components/boards/DigitsBoard";
 import { EquationSearchBoard } from "./components/boards/EquationSearchBoard";
@@ -19,12 +21,14 @@ import type {
   EquationSearchState,
   KenKenPuzzle,
   KenKenState,
+  LoadedPuzzle,
   Make1Puzzle,
   Make1State,
   MiniSudokuPuzzle,
   MiniSudokuState,
   NoTouchPuzzle,
   NoTouchState,
+  PlaySessionResponse,
 } from "./lib/games";
 import { createProgressStore, PROGRESS_KEY_PREFIX } from "./lib/storage";
 import themesCss from "./themes.css?raw";
@@ -755,5 +759,199 @@ describe("Math Bites gameplay flows", () => {
 
     expect(host.textContent).toContain("✓ Solved");
     expect(host.textContent).not.toContain("Placed ");
+  });
+
+  it("shows Digits target diffs, lets player bank close scores while chasing exact, and preserves banked score on Reveal exact", () => {
+    const puzzle: LoadedPuzzle = {
+      id: "digits-ui-1",
+      gameType: "digits",
+      difficulty: "easy",
+      title: "Clean Hundred",
+      authorNote: null,
+      tags: [],
+      puzzleData: { numbers: [2, 4, 5, 8, 12, 20], target: 104 },
+      solutionData: {
+        steps: [
+          { left: 5, op: "*", right: 2 },
+          { left: 6, op: "+", right: 1 },
+        ],
+      },
+    };
+
+    const store = createProgressStore(window.localStorage);
+    const [session, setSession] = createSignal<PlaySessionResponse>(store.buildSession(puzzle));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    dispose = render(
+      () => (
+        <ToastProvider>
+          <GamePlayView
+            puzzle={puzzle}
+            session={session()}
+            store={store}
+            loadingNext={false}
+            onUpdateSession={(next) => setSession(next)}
+            onPlayNext={() => {}}
+            onBack={() => {}}
+          />
+        </ToastProvider>
+      ),
+      host,
+    );
+    flush();
+
+    // Selecting a starting tile shows its diff in the Target card
+    (host.querySelector('button[aria-label="Tile 20"]') as HTMLButtonElement).click();
+    flush();
+    expect(host.querySelector("[data-target-delta]")?.textContent).toContain("Selected 20 · 84 under");
+
+    // Combine 20 * 5 = 100 (4 under -> 2 stars)
+    (host.querySelector('button[aria-label="Operator *"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Tile 5"]') as HTMLButtonElement).click();
+    flush();
+
+    const derivedTile = host.querySelector('button[aria-label="Tile 100, 4 under"]') as HTMLButtonElement;
+    expect(derivedTile).not.toBeNull();
+    expect(derivedTile.textContent).toContain("4 under");
+    expect(host.querySelector("[data-target-delta]")?.textContent).toContain(
+      "Closest: 100 · 4 under · ★★☆",
+    );
+    expect(host.querySelector('[aria-label="Steps taken"]')?.textContent).toContain("(4 under)");
+
+    // Bank 100 (★★☆) -> stays open to chase exact, announces toast, shows banked banner + Reveal exact
+    const bankBtn = Array.from(host.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Bank 100 (4 under · ★★☆)"),
+    ) as HTMLButtonElement;
+    expect(bankBtn).toBeDefined();
+    bankBtn.click();
+    flush();
+
+    expect(host.textContent).toContain("Banked 100 (★★☆) - keep trying for exact, or move on");
+    expect(host.textContent).toContain("✓ Banked 100 · 4 under (★★☆)");
+    expect(host.textContent).toContain("Reveal exact");
+    expect(
+      (host.querySelector('button[aria-label="Tile 100, 4 under"]') as HTMLButtonElement).disabled,
+    ).toBe(false);
+
+    // Improve bank to 102 (2 under · ★★☆) -> toast announces new value (not stale 100)
+    (host.querySelector('button[aria-label="Tile 100, 4 under"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Operator +"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Tile 2"]') as HTMLButtonElement).click();
+    flush();
+    const updateBankBtn = Array.from(host.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Update best: 102 (2 under · ★★☆)"),
+    ) as HTMLButtonElement;
+    expect(updateBankBtn).toBeDefined();
+    updateBankBtn.click();
+    flush();
+    expect(host.textContent).toContain("Banked 102 (★★☆) - keep trying for exact, or move on");
+    expect(host.textContent).toContain("✓ Banked 102 · 2 under (★★☆)");
+
+    // Undo back to 100 and finish exact (100 + 4 = 104) -> locks board with ★★★ Exact
+    (host.querySelector('button[aria-label="Undo step"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Tile 100, 4 under"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Operator +"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Tile 4"]') as HTMLButtonElement).click();
+    flush();
+
+    expect(host.textContent).toContain("✓ Solved · ★★★ Exact");
+    expect(
+      (host.querySelector('button[aria-label="Tile 104, Exact"]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    // Second session: bank 100 then click Reveal exact -> keeps ★★☆ Within 10 and displays solution
+    dispose();
+    host.remove();
+    window.localStorage.clear();
+
+    const store2 = createProgressStore(window.localStorage);
+    store2.applyAction(
+      puzzle,
+      { action: "save_state", stateData: { steps: [{ left: 5, op: "*", right: 2 }] } },
+      "2026-03-08",
+    );
+    store2.applyAction(puzzle, { action: "submit_close" }, "2026-03-08");
+    const [session2, setSession2] = createSignal<PlaySessionResponse>(store2.buildSession(puzzle));
+    const host2 = document.createElement("div");
+    document.body.appendChild(host2);
+    dispose = render(
+      () => (
+        <ToastProvider>
+          <GamePlayView
+            puzzle={puzzle}
+            session={session2()}
+            store={store2}
+            loadingNext={false}
+            onUpdateSession={(next) => setSession2(next)}
+            onPlayNext={() => {}}
+            onBack={() => {}}
+          />
+        </ToastProvider>
+      ),
+      host2,
+    );
+    flush();
+
+    const revealBtn = () =>
+      Array.from(host2.querySelectorAll("button")).find(
+        (b) =>
+          b.textContent?.includes("Reveal exact") || b.textContent?.includes("Confirm reveal"),
+      ) as HTMLButtonElement;
+    revealBtn().click();
+    flush();
+    expect(revealBtn().textContent).toContain("Confirm reveal (keeps ★★☆)");
+    revealBtn().click();
+    flush();
+
+    expect(host2.textContent).toContain("✓ Solved · ★★☆ Within 10");
+    expect(host2.textContent).toContain("Banked 100 (4 under)");
+    expect(host2.querySelector("[data-target-delta]")?.textContent).toBe("Exact solution");
+    expect(host2.querySelector('button[aria-label="Tile 104, Exact"]')).not.toBeNull();
+
+    // Corrupt solved Digits state stays locked with plain "✓ Solved" (not unearned "★★★ Exact")
+    dispose();
+    host2.remove();
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      `${PROGRESS_KEY_PREFIX}${puzzle.id}`,
+      JSON.stringify({
+        v: 1,
+        rev: 3,
+        status: "solved",
+        stateData: { steps: [], bankedValue: 999999 },
+        hintsUsed: 0,
+        checksUsed: 0,
+        solvedOn: "2026-03-08",
+        completedAt: "2026-03-08T12:00:00Z",
+        updatedAt: "2026-03-08T12:00:00Z",
+      }),
+    );
+    const store3 = createProgressStore(window.localStorage);
+    const host3 = document.createElement("div");
+    document.body.appendChild(host3);
+    dispose = render(
+      () => (
+        <ToastProvider>
+          <GamePlayView
+            puzzle={puzzle}
+            session={store3.buildSession(puzzle)}
+            store={store3}
+            loadingNext={false}
+            onUpdateSession={() => {}}
+            onPlayNext={() => {}}
+            onBack={() => {}}
+          />
+        </ToastProvider>
+      ),
+      host3,
+    );
+    flush();
+    expect(host3.querySelector("h2")?.textContent).toBe("✓ Solved");
   });
 });

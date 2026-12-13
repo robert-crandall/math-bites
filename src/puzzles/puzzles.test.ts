@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 import {
   ALL_GAME_TYPES,
   applyPlayAction,
+  closestActiveDerivedValue,
+  closestDerivedTile,
   dedupePayload,
+  digitsStarsForDistance,
   evaluateEquationStr,
   evaluateEquationTokens,
   evaluateMake1Tokens,
@@ -496,6 +499,146 @@ describe("all 8 games verification & gameplay", () => {
     // Reordering puzzle numbers invalidates incompatible saved step indices
     const reordered = { numbers: [25, 11, 7, 5, 3, 2], target: 230 };
     expect(validateStateForPuzzle("digits", reordered, { steps: [{ left: 5, op: "-", right: 0 }] })).toBeNull();
+  });
+
+  it("digits: close-enough banking (1-25), upgrades, preservation across actions, and exact/reveal locking", () => {
+    const p = { numbers: [2, 4, 5, 8, 12, 20], target: 104 };
+    const s = {
+      steps: [
+        { left: 5, op: "*", right: 2 }, // 20 * 5 = 100 (id 6)
+        { left: 6, op: "+", right: 1 }, // 100 + 4 = 104 (id 7)
+      ],
+    };
+
+    // Cannot bank before producing a derived tile within 25
+    expect(() =>
+      applyPlayAction("digits", p, s, { steps: [] }, { action: "submit_close" }),
+    ).toThrow(PlayError);
+
+    // 12 * 8 = 96 (8 under -> 2 stars) and 20 * 4 = 80 (24 under -> 1 star)
+    const [afterOneStarMove] = applyPlayAction("digits", p, s, { steps: [] }, {
+      action: "save_state",
+      stateData: { steps: [{ left: 5, op: "*", right: 1 }] }, // 20 * 4 = 80 (24 under)
+    });
+    const [banked1, out1] = applyPlayAction("digits", p, s, afterOneStarMove, {
+      action: "submit_close",
+    });
+    expect(out1.status).toBe("solved");
+    expect(banked1).toEqual({
+      steps: [{ left: 5, op: "*", right: 1 }],
+      bankedValue: 80,
+    });
+
+    // Rejects banking equal or worse distance
+    expect(() =>
+      applyPlayAction("digits", p, s, banked1, { action: "submit_close" }),
+    ).toThrow(PlayError);
+
+    // Rejects client-supplied bankedValue through save_state
+    expect(() =>
+      applyPlayAction("digits", p, s, banked1, {
+        action: "save_state",
+        stateData: { steps: [], bankedValue: 103 },
+      }),
+    ).toThrow(PlayError);
+
+    // Reset preserves bankedValue and keeps solved status
+    const [afterReset, resetOut] = applyPlayAction("digits", p, s, banked1, { action: "reset" });
+    expect(resetOut.status).toBe("solved");
+    expect(afterReset).toEqual({ steps: [], bankedValue: 80 });
+    expect(resetOut.previousStateData).toEqual({ steps: [{ left: 5, op: "*", right: 1 }] });
+
+    // Hint preserves bankedValue when not yet exact
+    const [afterHint, hintOut] = applyPlayAction("digits", p, s, afterReset, { action: "hint" });
+    expect(hintOut.status).toBe("solved");
+    expect(afterHint).toEqual({
+      steps: [{ left: 5, op: "*", right: 2 }], // 20 * 5 = 100 (4 under -> 2 stars)
+      bankedValue: 80,
+    });
+
+    // Upgrading banked score to strictly closer 2-star tile (100, 4 under)
+    const [banked2, out2] = applyPlayAction("digits", p, s, afterHint, {
+      action: "submit_close",
+    });
+    expect(out2.status).toBe("solved");
+    expect(banked2).toEqual({
+      steps: [{ left: 5, op: "*", right: 2 }],
+      bankedValue: 100,
+    });
+
+    // Reveal after banking sets revealed: true and preserves banked solve
+    const [revealed, revOut] = applyPlayAction("digits", p, s, banked2, { action: "give_up" });
+    expect(revOut.status).toBe("solved");
+    expect(revealed).toEqual({
+      steps: [{ left: 5, op: "*", right: 2 }],
+      bankedValue: 100,
+      revealed: true,
+    });
+
+    // Reaching exact clears bankedValue
+    const [exactState, exactOut] = applyPlayAction("digits", p, s, banked2, {
+      action: "save_state",
+      stateData: { steps: s.steps },
+    });
+    expect(exactOut.status).toBe("solved");
+    expect(exactState).toEqual({ steps: s.steps });
+
+    // Validation rejects out-of-range bankedValue, exact bankedValue, and revealed without bank
+    expect(validateStateForPuzzle("digits", p, { steps: [], bankedValue: 78 })).toBeNull();
+    expect(validateStateForPuzzle("digits", p, { steps: [], bankedValue: 104 })).toBeNull();
+    expect(validateStateForPuzzle("digits", p, { steps: s.steps, bankedValue: 100 })).toBeNull();
+    expect(validateStateForPuzzle("digits", p, { steps: [], revealed: true })).toBeNull();
+
+    // Star cutoff boundaries (0, 1, 10, 11, 25, 26) and banking at exact distance 25 vs 26
+    expect(
+      [-1, 0, 1, 10, 11, 25, 26].map((d) => [d, digitsStarsForDistance(d)]),
+    ).toEqual([
+      [-1, 0],
+      [0, 3],
+      [1, 2],
+      [10, 2],
+      [11, 1],
+      [25, 1],
+      [26, 0],
+    ]);
+
+    const p25 = { numbers: [2, 4, 5, 8, 12, 20], target: 105 };
+    const [b25] = applyPlayAction("digits", p25, s, { steps: [{ left: 5, op: "*", right: 1 }] }, {
+      action: "submit_close",
+    }); // 20 * 4 = 80 (distance 25 -> accepted)
+    expect(b25).toEqual({ steps: [{ left: 5, op: "*", right: 1 }], bankedValue: 80 });
+
+    const p26 = { numbers: [2, 4, 5, 8, 12, 20], target: 106 };
+    expect(() =>
+      applyPlayAction("digits", p26, s, { steps: [{ left: 5, op: "*", right: 1 }] }, {
+        action: "submit_close",
+      }),
+    ).toThrow(PlayError); // distance 26 -> rejected
+
+    // Multi-candidate derived tile selection: ignores closer starting tile, breaks equidistant ties toward newest
+    const pTie = { numbers: [4, 6, 8, 10, 15, 99], target: 100 }; // starting tile 99 is distance 1 (must be ignored)
+    const tieSteps = [
+      { left: 3, op: "*" as const, right: 2 }, // 10 * 8 = 80 (id 6, dist 20)
+      { left: 4, op: "*" as const, right: 1 }, // 15 * 6 = 90 (id 7, dist 10)
+    ];
+    const tieReplay = replayDigitsStrict(pTie, tieSteps);
+    expect(tieReplay.ok).toBe(true);
+    if (tieReplay.ok) {
+      expect(closestActiveDerivedValue(pTie, tieReplay.value.tiles)).toEqual({
+        value: 90,
+        distance: 10,
+        stars: 2,
+      });
+    }
+    const equidistantSlots = [
+      { id: 0, value: 99, isDerived: false },
+      { id: 6, value: 95, isDerived: true },
+      { id: 7, value: 105, isDerived: true },
+    ];
+    expect(closestDerivedTile(equidistantSlots, 100)?.tile.value).toBe(105);
+    expect(
+      closestActiveDerivedValue(pTie, [99, null, null, null, null, null, 95, 105])?.value,
+    ).toBe(105);
   });
 
   it("make_1: difficulty counts, precedence, rational sqrt, overflow, and alternate solve", () => {

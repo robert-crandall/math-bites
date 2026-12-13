@@ -21,6 +21,96 @@ export const MAX_STEPS = 5;
 export const MAX_START_NUMBER = 999;
 export const MAX_TARGET = 99_999;
 export const MAX_INTERMEDIATE = 1_000_000_000_000;
+export const DIGITS_CLOSE_TWO_STARS = 10;
+export const DIGITS_CLOSE_ONE_STAR = 25;
+
+export type DigitsStars = 0 | 1 | 2 | 3;
+
+export function digitsStarsForDistance(distance: number): DigitsStars {
+  if (distance === 0) return 3;
+  if (distance < 0) return 0;
+  if (distance <= DIGITS_CLOSE_TWO_STARS) return 2;
+  if (distance <= DIGITS_CLOSE_ONE_STAR) return 1;
+  return 0;
+}
+
+export function formatDigitsStars(stars: DigitsStars): string {
+  return "★".repeat(stars) + "☆".repeat(3 - stars);
+}
+
+export function formatDigitsDiff(value: number, target: number): string {
+  if (value === target) return "Exact";
+  const diff = Math.abs(value - target);
+  return value > target ? `${diff} over` : `${diff} under`;
+}
+
+export function digitsTierLabel(stars: DigitsStars): string {
+  switch (stars) {
+    case 3:
+      return "Exact";
+    case 2:
+      return `Within ${DIGITS_CLOSE_TWO_STARS}`;
+    case 1:
+      return `Within ${DIGITS_CLOSE_ONE_STAR}`;
+    case 0:
+      return "";
+  }
+}
+
+function buildDigitsState(
+  steps: DigitsStep[],
+  bankedValue?: number,
+  revealed?: boolean,
+): DigitsState {
+  const next: DigitsState = { steps };
+  if (bankedValue !== undefined) {
+    next.bankedValue = bankedValue;
+  }
+  if (revealed) {
+    next.revealed = true;
+  }
+  return next;
+}
+
+export function closestDerivedTile<T extends { id: number; value: number; isDerived: boolean }>(
+  slots: ReadonlyArray<T | null>,
+  target: number,
+): { tile: T; distance: number; stars: DigitsStars } | null {
+  let best: { tile: T; distance: number; stars: DigitsStars } | null = null;
+  for (const slot of slots) {
+    if (!slot || !slot.isDerived) continue;
+    const distance = Math.abs(slot.value - target);
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance && slot.id > best.tile.id)
+    ) {
+      best = { tile: slot, distance, stars: digitsStarsForDistance(distance) };
+    }
+  }
+  return best;
+}
+
+export function closestActiveDerivedValue(
+  puzzle: DigitsPuzzle,
+  tiles: ReadonlyArray<number | null>,
+): { value: number; distance: number; stars: DigitsStars } | null {
+  const best = closestDerivedTile(
+    tiles.map((value, id) =>
+      value === null || value === undefined
+        ? null
+        : { id, value, isDerived: id >= puzzle.numbers.length },
+    ),
+    puzzle.target,
+  );
+  return best ? { value: best.tile.value, distance: best.distance, stars: best.stars } : null;
+}
+
+export function isSolvedDigitsLocked(puzzle: DigitsPuzzle, state: DigitsState): boolean {
+  const replay = replayDigitsStrict(puzzle, state.steps);
+  if (!replay.ok) return true;
+  return replay.value.reachedTarget || Boolean(state.revealed) || state.bankedValue === undefined;
+}
 
 function isDigitsOp(v: unknown): v is DigitsOp {
   return v === "+" || v === "-" || v === "*" || v === "/";
@@ -79,7 +169,7 @@ export function parseDigitsSolution(raw: unknown): DigitsSolution | null {
 
 export function parseDigitsState(raw: unknown, puzzle: DigitsPuzzle): DigitsState | null {
   if (!isPlainObject(raw)) return null;
-  if (hasOnlyKeys(raw, ["steps"]) !== null) return null;
+  if (hasOnlyKeys(raw, ["steps", "bankedValue", "revealed"]) !== null) return null;
   const steps: DigitsStep[] = [];
   if (raw.steps !== undefined) {
     if (!Array.isArray(raw.steps)) return null;
@@ -91,7 +181,32 @@ export function parseDigitsState(raw: unknown, puzzle: DigitsPuzzle): DigitsStat
   }
   const replay = replayDigitsStrict(puzzle, steps);
   if (!replay.ok) return null;
-  return { steps };
+
+  let bankedValue: number | undefined;
+  if (raw.bankedValue !== undefined) {
+    if (
+      !isSafeInt(raw.bankedValue) ||
+      raw.bankedValue <= 0 ||
+      raw.bankedValue > MAX_INTERMEDIATE ||
+      replay.value.reachedTarget
+    ) {
+      return null;
+    }
+    const distance = Math.abs(raw.bankedValue - puzzle.target);
+    if (distance < 1 || distance > DIGITS_CLOSE_ONE_STAR) {
+      return null;
+    }
+    bankedValue = raw.bankedValue;
+  }
+
+  let revealed = false;
+  if (raw.revealed !== undefined) {
+    if (typeof raw.revealed !== "boolean") return null;
+    if (raw.revealed && bankedValue === undefined) return null;
+    revealed = raw.revealed;
+  }
+
+  return buildDigitsState(steps, bankedValue, revealed);
 }
 
 export interface ReplayedStep {
@@ -309,9 +424,8 @@ export function applyDigitsAction(
   state: DigitsState,
   action: PlayAction,
 ): [DigitsState, PlayOutcome] {
-  const next: DigitsState = {
-    steps: state.steps.map((s) => ({ ...s })),
-  };
+  const clonedSteps = state.steps.map((s) => ({ ...s }));
+  const preservedBank = state.bankedValue;
 
   switch (action.action) {
     case "save_state": {
@@ -334,24 +448,52 @@ export function applyDigitsAction(
       if (!replay.ok) {
         throw PlayError.badRequest(replay.error);
       }
-      return [{ steps }, simpleOutcome(replay.value.reachedTarget ? "solved" : "in_progress")];
+      const nextBank = replay.value.reachedTarget ? undefined : preservedBank;
+      const status =
+        replay.value.reachedTarget || nextBank !== undefined ? "solved" : "in_progress";
+      return [buildDigitsState(steps, nextBank), simpleOutcome(status)];
+    }
+    case "submit_close": {
+      const replay = replayDigitsStrict(puzzle, clonedSteps);
+      if (!replay.ok) {
+        throw PlayError.badRequest(replay.error);
+      }
+      if (replay.value.reachedTarget) {
+        return [buildDigitsState(clonedSteps), simpleOutcome("solved")];
+      }
+      const best = closestActiveDerivedValue(puzzle, replay.value.tiles);
+      if (!best || best.distance > DIGITS_CLOSE_ONE_STAR) {
+        throw PlayError.badRequest(
+          `No combined tile within ${DIGITS_CLOSE_ONE_STAR} of target`,
+        );
+      }
+      if (preservedBank !== undefined) {
+        const prevDist = Math.abs(preservedBank - puzzle.target);
+        if (best.distance >= prevDist) {
+          throw PlayError.badRequest("Current closest tile does not improve on banked score");
+        }
+      }
+      return [buildDigitsState(clonedSteps, best.value), simpleOutcome("solved")];
     }
     case "hint": {
       const onWitnessPath =
-        next.steps.length < solution.steps.length &&
-        next.steps.every((s, idx) => stepMatches(s, solution.steps[idx]));
+        clonedSteps.length < solution.steps.length &&
+        clonedSteps.every((s, idx) => stepMatches(s, solution.steps[idx]));
 
       if (onWitnessPath) {
-        next.steps.push({ ...solution.steps[next.steps.length] });
-        const replay = replayDigitsStrict(puzzle, next.steps);
+        clonedSteps.push({ ...solution.steps[clonedSteps.length] });
+        const replay = replayDigitsStrict(puzzle, clonedSteps);
         if (!replay.ok) {
           throw PlayError.badRequest(replay.error);
         }
         const last = replay.value.replayed[replay.value.replayed.length - 1];
-        const out = simpleOutcome(replay.value.reachedTarget ? "solved" : "in_progress");
+        const nextBank = replay.value.reachedTarget ? undefined : preservedBank;
+        const status =
+          replay.value.reachedTarget || nextBank !== undefined ? "solved" : "in_progress";
+        const out = simpleOutcome(status);
         out.hintsDelta = 1;
         out.hintMessage = `Combined ${last.leftVal} ${opDisplaySymbol(last.op)} ${last.rightVal} = ${last.result}`;
-        return [next, out];
+        return [buildDigitsState(clonedSteps, nextBank), out];
       }
 
       const witnessReplay = replayDigitsStrict(puzzle, solution.steps);
@@ -359,19 +501,22 @@ export function applyDigitsAction(
         throw PlayError.badRequest(witnessReplay.error);
       }
       const first = witnessReplay.value.replayed[0];
-      const out = simpleOutcome("in_progress");
+      const out = simpleOutcome(preservedBank !== undefined ? "solved" : "in_progress");
       out.hintsDelta = 1;
       out.hintMessage = `Restart clue: try ${first.leftVal} ${opDisplaySymbol(first.op)} ${first.rightVal} = ${first.result}`;
-      return [next, out];
+      return [buildDigitsState(clonedSteps, preservedBank), out];
     }
     case "reset": {
-      const prev: DigitsState = { steps: state.steps.map((s) => ({ ...s })) };
-      const out = simpleOutcome("in_progress");
+      const prev: DigitsState = { steps: clonedSteps };
+      const out = simpleOutcome(preservedBank !== undefined ? "solved" : "in_progress");
       out.previousStateData = prev;
-      return [initialDigitsState(puzzle), out];
+      return [buildDigitsState([], preservedBank), out];
     }
     case "give_up":
-      return [next, simpleOutcome("given_up")];
+      if (preservedBank !== undefined) {
+        return [buildDigitsState(clonedSteps, preservedBank, true), simpleOutcome("solved")];
+      }
+      return [buildDigitsState(clonedSteps), simpleOutcome("given_up")];
     default:
       throw PlayError.badRequest("unsupported action for digits");
   }
