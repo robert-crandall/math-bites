@@ -47,6 +47,37 @@ import { NerdleBoard } from "./boards/NerdleBoard";
 import { NoTouchBoard } from "./boards/NoTouchBoard";
 import { useToast } from "./UndoToast";
 
+function summarizeDigitsSession(session: PlaySessionResponse) {
+  if (session.puzzle.gameType !== "digits") return null;
+  const puzzle = parseDigitsPuzzle(session.puzzleData);
+  if (!puzzle) return null;
+  const state = parseDigitsState(session.progress.stateData, puzzle);
+  if (!state) return null;
+  const replay = replayDigitsStrict(puzzle, state.steps);
+  const reachedTarget = replay.ok && replay.value.reachedTarget;
+  const banked = state.bankedValue;
+  const bankedInfo =
+    banked !== undefined
+      ? (() => {
+          const stars = digitsStarsForDistance(Math.abs(banked - puzzle.target));
+          return {
+            value: banked,
+            stars,
+            starsText: formatDigitsStars(stars),
+            diffText: formatDigitsDiff(banked, puzzle.target),
+            tierLabel: digitsTierLabel(stars),
+          };
+        })()
+      : null;
+  return {
+    puzzle,
+    state,
+    reachedTarget,
+    lockedWhenSolved: isSolvedDigitsLocked(puzzle, state),
+    bankedInfo,
+  };
+}
+
 export function GamePlayView(props: {
   puzzle: LoadedPuzzle;
   session: PlaySessionResponse;
@@ -117,36 +148,7 @@ export function GamePlayView(props: {
     props.onBack();
   }
 
-  const digitsSummary = createMemo(() => {
-    if (props.session.puzzle.gameType !== "digits") return null;
-    const puzzle = parseDigitsPuzzle(props.session.puzzleData);
-    if (!puzzle) return null;
-    const state = parseDigitsState(props.session.progress.stateData, puzzle);
-    if (!state) return null;
-    const replay = replayDigitsStrict(puzzle, state.steps);
-    const reachedTarget = replay.ok && replay.value.reachedTarget;
-    const banked = state.bankedValue;
-    const bankedInfo =
-      banked !== undefined
-        ? (() => {
-            const stars = digitsStarsForDistance(Math.abs(banked - puzzle.target));
-            return {
-              value: banked,
-              stars,
-              starsText: formatDigitsStars(stars),
-              diffText: formatDigitsDiff(banked, puzzle.target),
-              tierLabel: digitsTierLabel(stars),
-            };
-          })()
-        : null;
-    return {
-      puzzle,
-      state,
-      reachedTarget,
-      lockedWhenSolved: isSolvedDigitsLocked(puzzle, state),
-      bankedInfo,
-    };
-  });
+  const digitsSummary = createMemo(() => summarizeDigitsSession(props.session));
 
   const isSolved = createMemo(() => props.session.progress.status === "solved");
   const isLocked = createMemo(() => {
@@ -202,7 +204,7 @@ export function GamePlayView(props: {
     setHintNote(null);
     const res = runAction({ action: "submit_close" });
     if (!res) return;
-    const banked = digitsSummary()?.bankedInfo;
+    const banked = summarizeDigitsSession(res.session)?.bankedInfo;
     if (banked) {
       toast.showToast(
         `Banked ${banked.value} (${banked.starsText}) - keep trying for exact, or move on`,

@@ -819,7 +819,7 @@ describe("Math Bites gameplay flows", () => {
     );
     expect(host.querySelector('[aria-label="Steps taken"]')?.textContent).toContain("(4 under)");
 
-    // Bank 100 (★★☆) -> stays open to chase exact, shows banked banner + Reveal exact
+    // Bank 100 (★★☆) -> stays open to chase exact, announces toast, shows banked banner + Reveal exact
     const bankBtn = Array.from(host.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Bank 100 (4 under · ★★☆)"),
     ) as HTMLButtonElement;
@@ -827,13 +827,32 @@ describe("Math Bites gameplay flows", () => {
     bankBtn.click();
     flush();
 
+    expect(host.textContent).toContain("Banked 100 (★★☆) - keep trying for exact, or move on");
     expect(host.textContent).toContain("✓ Banked 100 · 4 under (★★☆)");
     expect(host.textContent).toContain("Reveal exact");
     expect(
       (host.querySelector('button[aria-label="Tile 100, 4 under"]') as HTMLButtonElement).disabled,
     ).toBe(false);
 
-    // Finish exact (100 + 4 = 104) -> locks board with ★★★ Exact
+    // Improve bank to 102 (2 under · ★★☆) -> toast announces new value (not stale 100)
+    (host.querySelector('button[aria-label="Tile 100, 4 under"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Operator +"]') as HTMLButtonElement).click();
+    flush();
+    (host.querySelector('button[aria-label="Tile 2"]') as HTMLButtonElement).click();
+    flush();
+    const updateBankBtn = Array.from(host.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Update best: 102 (2 under · ★★☆)"),
+    ) as HTMLButtonElement;
+    expect(updateBankBtn).toBeDefined();
+    updateBankBtn.click();
+    flush();
+    expect(host.textContent).toContain("Banked 102 (★★☆) - keep trying for exact, or move on");
+    expect(host.textContent).toContain("✓ Banked 102 · 2 under (★★☆)");
+
+    // Undo back to 100 and finish exact (100 + 4 = 104) -> locks board with ★★★ Exact
+    (host.querySelector('button[aria-label="Undo step"]') as HTMLButtonElement).click();
+    flush();
     (host.querySelector('button[aria-label="Tile 100, 4 under"]') as HTMLButtonElement).click();
     flush();
     (host.querySelector('button[aria-label="Operator +"]') as HTMLButtonElement).click();
