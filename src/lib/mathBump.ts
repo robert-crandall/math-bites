@@ -22,6 +22,7 @@ export interface MathBumpModeMeta {
   guaranteedMatch: boolean;
   allowSub: boolean;
   allowMul: boolean;
+  allowDiv: boolean;
 }
 
 const SQUARES_2_TO_12: readonly number[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -38,6 +39,7 @@ export const MATH_BUMP_MODES: readonly MathBumpModeMeta[] = [
     guaranteedMatch: true,
     allowSub: false,
     allowMul: false,
+    allowDiv: false,
   },
   {
     value: "classic",
@@ -49,17 +51,19 @@ export const MATH_BUMP_MODES: readonly MathBumpModeMeta[] = [
     guaranteedMatch: true,
     allowSub: true,
     allowMul: false,
+    allowDiv: false,
   },
   {
     value: "wild",
     label: "Wild",
-    description: "2 dice · + − × · 1–12 · 8 tokens · pure random",
-    operatorsLabel: "+ − ×",
+    description: "2 dice · + − × ÷ · 1–12 · 8 tokens · pure random",
+    operatorsLabel: "+ − × ÷",
     squares: SQUARES_1_TO_12,
     tokensPerPlayer: 8,
     guaranteedMatch: false,
     allowSub: true,
     allowMul: true,
+    allowDiv: true,
   },
 ];
 
@@ -106,7 +110,7 @@ export const MATH_BUMP_RULES: readonly string[] = [
   "Combine your 2 rolled dice to match a target number on the board, then tap that square to place one of your tokens.",
   "Landing on an opponent's single token bumps it off the board back to their supply.",
   "Landing on your own single token stacks a second token and locks that square for the rest of the game.",
-  "Junior uses + only on 2–12 (6 tokens, guaranteed match). Classic uses + or − on 1–12 (8 tokens, guaranteed match). Wild uses +, −, or × on 1–12 (8 tokens, pure random rolls).",
+  "Junior uses + only on 2–12 (6 tokens, guaranteed match). Classic uses + or − on 1–12 (8 tokens, guaranteed match). Wild uses +, −, ×, or ÷ on 1–12 (8 tokens, pure random rolls).",
   "Stuck or all matches locked? Tap Pass Turn to hand the exact same dice to the other player. If both players pass in a row, fresh dice roll back to the first player. First to place all their tokens wins!",
 ];
 
@@ -188,6 +192,10 @@ export function findMathBumpExpression(
   if (meta.allowMul && a * b === target) {
     return `${a} × ${b}`;
   }
+  if (meta.allowDiv) {
+    if (b > 0 && a % b === 0 && a / b === target) return `${a} ÷ ${b}`;
+    if (a > 0 && b % a === 0 && b / a === target) return `${b} ÷ ${a}`;
+  }
   return null;
 }
 
@@ -208,6 +216,10 @@ export function getReachableMathBumpTargets(
   if (meta.allowMul) {
     const prod = a * b;
     if (allowed.has(prod)) found.add(prod);
+  }
+  if (meta.allowDiv) {
+    if (b > 0 && a % b === 0 && allowed.has(a / b)) found.add(a / b);
+    if (a > 0 && b % a === 0 && allowed.has(b / a)) found.add(b / a);
   }
 
   return Array.from(found).sort((x, y) => x - y);
@@ -303,7 +315,7 @@ export function createNewMathBumpGame(
 function operatorHintForMode(mode: MathBumpMode): string {
   if (mode === "junior") return "+";
   if (mode === "classic") return "+ or −";
-  return "+, −, or ×";
+  return "+, −, ×, or ÷";
 }
 
 export function playMathBumpSquare(

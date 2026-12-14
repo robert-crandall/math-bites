@@ -209,7 +209,7 @@ describe("Math Bump UI", () => {
     expect(host.textContent).toContain("P1: 6 left");
     expect(host.textContent).toContain("+ only");
 
-    // Switch fresh board to Wild -> 12 squares (1-12), + − ×
+    // Switch fresh board to Wild -> 12 squares (1-12), + − × ÷
     const wildRadio = Array.from(host.querySelectorAll('[role="radio"]')).find(
       (el) => el.textContent?.trim() === "Wild",
     ) as HTMLButtonElement;
@@ -217,7 +217,7 @@ describe("Math Bump UI", () => {
     flush();
 
     expect(host.querySelectorAll('button[data-square]')).toHaveLength(12);
-    expect(host.textContent).toContain("+ − ×");
+    expect(host.textContent).toContain("+ − × ÷");
 
     // Play 3 × 4 = 12 in Wild -> FreshModeSwitcher disappears
     tapSquare(host, 12);
@@ -454,5 +454,49 @@ describe("Math Bump UI", () => {
     expect(
       host.querySelector('button[data-square="4"]')?.getAttribute("aria-label"),
     ).toBe("Square 4, empty");
+  });
+
+  it("supports exact division moves and updated operator hint in Wild mode", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    // Seed a Wild game with [6, 6] so P1 can place on 1 via 6 ÷ 6; next roll is [2, 6], then [4, 5]
+    const seeded: MathBumpState = {
+      ...createNewMathBumpGame(seqRng([0.99, 0.99]), "wild"),
+      dice: [6, 6],
+      lastMove: "Player 2 placed on 12 (6 + 6)",
+      lastSquareIndex: 11,
+    };
+    seeded.board[11] = { owner: "P2", count: 1 };
+    saveMathBumpState(seeded);
+
+    // Next rolls: [2, 6] for P2, then [4, 5] for P1
+    const rng = seqRng([0.2, 0.99, 0.55, 0.7]);
+    dispose = render(
+      () => (
+        <ToastProvider>
+          <MathBumpView onBack={() => {}} rng={rng} />
+        </ToastProvider>
+      ),
+      host,
+    );
+    flush();
+
+    // P1 places on square 1 using 6 ÷ 6
+    tapSquare(host, 1);
+    expect(
+      host.querySelector('button[data-square="1"]')?.getAttribute("aria-label"),
+    ).toBe("Square 1, Player 1 token");
+    expect(host.textContent).toContain("Player 1 placed on 1 (6 ÷ 6)");
+
+    // P2 places on square 3 using 6 ÷ 2
+    tapSquare(host, 3);
+    expect(
+      host.querySelector('button[data-square="3"]')?.getAttribute("aria-label"),
+    ).toBe("Square 3, Player 2 token");
+    expect(host.textContent).toContain("Player 2 placed on 3 (6 ÷ 2)");
+
+    // P1 rolls [4, 5] and taps unreachable square 3 -> hint lists all four Wild ops
+    tapSquare(host, 3);
+    expect(host.textContent).toContain("Can't make 3 from 4 and 5 using +, −, ×, or ÷.");
   });
 });
