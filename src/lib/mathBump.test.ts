@@ -60,23 +60,52 @@ describe("Math Bump engine", () => {
     expect(findMathBumpExpression([2, 1], 1, "junior")).toBeNull();
     expect(getReachableMathBumpTargets([4, 2], "junior")).toEqual([6]);
 
-    // Classic: + or − on 1-12 (larger minus smaller, never 0)
+    // Classic: + or − on 1-12 (larger minus smaller, never 0; no × or ÷)
     expect(findMathBumpExpression([2, 5], 7, "classic")).toBe("2 + 5");
     expect(findMathBumpExpression([2, 5], 3, "classic")).toBe("5 − 2");
     expect(findMathBumpExpression([5, 2], 3, "classic")).toBe("5 − 2");
     expect(findMathBumpExpression([3, 3], 6, "classic")).toBe("3 + 3");
     expect(findMathBumpExpression([3, 4], 12, "classic")).toBeNull();
+    expect(findMathBumpExpression([6, 6], 1, "classic")).toBeNull();
+    expect(findMathBumpExpression([2, 6], 3, "classic")).toBeNull();
     expect(getReachableMathBumpTargets([2, 5], "classic")).toEqual([3, 7]);
     expect(getReachableMathBumpTargets([3, 3], "classic")).toEqual([6]);
 
-    // Wild: +, −, or × on 1-12
+    // Wild: +, −, ×, or ÷ (exact whole-number division) on 1-12
     expect(findMathBumpExpression([3, 4], 12, "wild")).toBe("3 × 4");
     expect(findMathBumpExpression([3, 4], 7, "wild")).toBe("3 + 4");
     expect(findMathBumpExpression([3, 4], 1, "wild")).toBe("4 − 3");
     expect(findMathBumpExpression([1, 5], 5, "wild")).toBe("1 × 5");
+    expect(findMathBumpExpression([4, 4], 1, "wild")).toBe("4 ÷ 4");
+    expect(findMathBumpExpression([5, 5], 1, "wild")).toBe("5 ÷ 5");
+    expect(findMathBumpExpression([6, 6], 1, "wild")).toBe("6 ÷ 6");
+    expect(findMathBumpExpression([2, 6], 3, "wild")).toBe("6 ÷ 2");
+    expect(findMathBumpExpression([6, 2], 3, "wild")).toBe("6 ÷ 2");
+    expect(findMathBumpExpression([3, 6], 2, "wild")).toBe("6 ÷ 3");
+    expect(findMathBumpExpression([6, 3], 2, "wild")).toBe("6 ÷ 3");
+    // Non-exact division is rejected
+    expect(findMathBumpExpression([5, 2], 2, "wild")).toBeNull();
     expect(getReachableMathBumpTargets([3, 4], "wild")).toEqual([1, 7, 12]);
-    // 4 * 5 = 20 is off the 1-12 board
+    // 4 * 5 = 20 is off the 1-12 board and 5 / 4 is not exact
     expect(getReachableMathBumpTargets([4, 5], "wild")).toEqual([1, 9]);
+    // High doubles gain 1 via division alongside their sum
+    expect(getReachableMathBumpTargets([4, 4], "wild")).toEqual([1, 8]);
+    expect(getReachableMathBumpTargets([5, 5], "wild")).toEqual([1, 10]);
+    expect(getReachableMathBumpTargets([6, 6], "wild")).toEqual([1, 12]);
+    expect(getReachableMathBumpTargets([2, 6], "wild")).toEqual([3, 4, 8, 12]);
+    expect(getReachableMathBumpTargets([3, 6], "wild")).toEqual([2, 3, 9]);
+
+    // findMathBumpExpression and getReachableMathBumpTargets stay in sync for all dice & modes
+    for (const mode of ["junior", "classic", "wild"] as const) {
+      const squares = mathBumpModeMeta(mode).squares;
+      for (let d1 = 1; d1 <= 6; d1 += 1) {
+        for (let d2 = 1; d2 <= 6; d2 += 1) {
+          const dice: [number, number] = [d1, d2];
+          const fromExpr = squares.filter((t) => findMathBumpExpression(dice, t, mode) !== null);
+          expect(getReachableMathBumpTargets(dice, mode)).toEqual(fromExpr);
+        }
+      }
+    }
   });
 
   it("places, bumps opponent singles back to supply, and locks own singles", () => {
@@ -204,13 +233,19 @@ describe("Math Bump engine", () => {
     );
 
     // Wild: pure random rolls do NOT reroll even if all matches are locked
-    const lockSixOnly: MathBumpCell[] = Array.from({ length: 12 }, (_, idx) =>
+    const lockTwelveOnly: MathBumpCell[] = Array.from({ length: 12 }, (_, idx) =>
       idx === 11 ? { owner: "P1", count: 2 } : null,
     );
-    // All squares locked except 1..11? Lock 12, roll [6, 6] (only reaches 12) -> Wild keeps [6, 6]
-    const wildRoll = rollMathBumpDice(() => 0.99, { mode: "wild", board: lockSixOnly });
+    // With division enabled, [6, 6] can still reach 1 (6 ÷ 6) when only 12 is locked
+    expect(canReachAnyUnlockedMathBumpSquare([6, 6], lockTwelveOnly, "wild")).toBe(true);
+
+    // Lock both 1 and 12 so [6, 6] has no unlocked match -> Wild still keeps [6, 6]
+    const lockOneAndTwelve: MathBumpCell[] = Array.from({ length: 12 }, (_, idx) =>
+      idx === 0 || idx === 11 ? { owner: "P1", count: 2 } : null,
+    );
+    const wildRoll = rollMathBumpDice(() => 0.99, { mode: "wild", board: lockOneAndTwelve });
     expect(wildRoll).toEqual([6, 6]);
-    expect(canReachAnyUnlockedMathBumpSquare(wildRoll, lockSixOnly, "wild")).toBe(false);
+    expect(canReachAnyUnlockedMathBumpSquare(wildRoll, lockOneAndTwelve, "wild")).toBe(false);
   });
 
   it("handles shared-hand pass and double-pass re-roll", () => {
